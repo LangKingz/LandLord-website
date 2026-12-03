@@ -73,15 +73,17 @@ export const SatellitePill: React.FC<SatellitePillProps> = ({
       ? 'rgba(52, 211, 153, 0.55)'
       : id === 'wifi' && isWifiHighlighted
         ? 'rgba(52, 211, 153, 0.55)'
-        : borderColor;
+        : glowMode
+          ? `${accentColor}55`
+          : borderColor;
 
   const shadow = glowMode
-    ? `0 8px 20px -6px rgba(0,0,0,0.6), 0 0 14px -5px ${
+    ? `0 6px 16px rgba(0,0,0,0.52), 0 0 8px -2px ${
         (id === 'battery' && chargingFlash) || (id === 'wifi' && isWifiHighlighted)
-          ? '#34D39966'
-          : `${accentColor}38`
+          ? '#34D39988'
+          : `${accentColor}66`
       }`
-    : '0 8px 18px -6px rgba(0,0,0,0.55)';
+    : '0 6px 16px rgba(0,0,0,0.5)';
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();

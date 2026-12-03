@@ -19,6 +19,19 @@ export type PomodoroMode =
 
 export type SatelliteId = 'audio' | 'battery' | 'wifi' | 'reminder';
 
+export type DualToneGlowId =
+  | 'cyan-violet'
+  | 'violet-peach'
+  | 'accent-pair'
+  | 'off';
+
+export interface DualToneColors {
+  left: string;
+  right: string;
+  haloLeft: string;
+  haloRight: string;
+}
+
 export type LyricsMode = 'synced' | 'plain' | 'none';
 
 export interface LyricLine {
@@ -56,6 +69,7 @@ export interface ThemeSettings {
   accentColor: string;
   glassOpacity: number;
   glowMode: boolean;
+  dualToneGlow: DualToneGlowId;
   standbyWidth: number;
   maxSatellites: 1 | 2 | 3;
   satellites: Record<SatelliteId, boolean>;
@@ -73,6 +87,7 @@ export interface ComputedTheme {
   isGlass: boolean;
   isLightSurface: boolean;
   glowMode: boolean;
+  dualToneColors: DualToneColors | null;
   background: string;
   borderColor: string;
   accent: string;
@@ -153,8 +168,8 @@ export interface SystemStatsData {
 
 export const DOWNLOAD_CONFIG = {
   appName: "Landlord",
-  version: "v1.0.0",
+  version: "v1.0",
   fileSize: "119 MB",
   osRequirement: "Windows 10 / 11 (64-bit)",
-  downloadUrl: "https://github.com/LangKingz/LandLord/releases/download/version/Dragonland.Setup.1.0.0.exe",
+  downloadUrl: "https://github.com/LangKingz/LandLord-website/releases/download/versione-news/Dragonland.Setup.1.0.0.exe",
 };

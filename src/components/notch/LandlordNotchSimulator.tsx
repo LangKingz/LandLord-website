@@ -1,6 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  CSSProperties,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bell,
@@ -63,6 +69,17 @@ const CAPSULE_SPRING = {
   mass: 0.8,
 };
 
+const RIM_MASK_STYLE: CSSProperties = {
+  maskImage: 'linear-gradient(#fff 0 0), linear-gradient(#fff 0 0)',
+  maskOrigin: 'content-box, border-box',
+  maskClip: 'content-box, border-box',
+  maskComposite: 'exclude',
+  WebkitMaskImage: 'linear-gradient(#fff 0 0), linear-gradient(#fff 0 0)',
+  WebkitMaskOrigin: 'content-box, border-box',
+  WebkitMaskClip: 'content-box, border-box',
+  WebkitMaskComposite: 'xor',
+};
+
 function formatDigitalClock(date: Date | null): string {
   if (!date) return '--:--';
   return date.toLocaleTimeString([], {
@@ -114,6 +131,7 @@ export function LandlordNotchSimulator() {
       setAccentColor,
       setGlassOpacity,
       setGlowMode,
+      setDualToneGlow,
       setStandbyWidth,
       setMaxSatellites,
       setSatelliteEnabled,
@@ -439,6 +457,7 @@ export function LandlordNotchSimulator() {
     settings.preset,
     settings.standbyWidth,
     settings.glowMode,
+    settings.dualToneGlow,
     settings.prayerEnabled,
   ]);
 
@@ -667,9 +686,90 @@ export function LandlordNotchSimulator() {
             ? 22
             : 16;
 
-  const earSize = isStealthPeek ? 4 : isSlimFocus ? 8 : 14;
+  const earSize = isStealthPeek
+    ? 4
+    : isSlimFocus
+      ? 8
+      : targetHeight <= 34
+        ? 12
+        : 14;
   const earBezierK = Number((earSize * 0.55228).toFixed(2));
   const earBezierC1 = Number((earSize - earBezierK).toFixed(2));
+  const rimColors = !isStealthPeek ? computed.dualToneColors : null;
+  const hasRimGlow = Boolean(rimColors);
+  const rimGradient = rimColors
+    ? `linear-gradient(90deg, ${rimColors.left} 0%, ${rimColors.right} 100%)`
+    : '';
+  const haloGradient = rimColors
+    ? `linear-gradient(90deg, ${rimColors.haloLeft} 0%, ${rimColors.haloRight} 100%)`
+    : '';
+  const bodyRimTop = Math.min(earSize, targetHeight);
+  const leftEarFillPath = `M 0 0 L ${earSize} 0 L ${earSize} ${earSize} C ${earSize} ${earBezierC1} ${earBezierK} 0 0 0 Z`;
+  const leftEarStrokePath = `M 0 0.6 C ${earBezierK} 0.6 ${earSize + 0.6} ${earBezierC1 + 0.5} ${earSize + 0.6} ${earSize + 0.2}`;
+  const rightEarFillPath = `M 0 0 L ${earSize} 0 C ${earBezierC1} 0 0 ${earBezierC1} 0 ${earSize} Z`;
+  const rightEarStrokePath = `M ${earSize} 0.6 C ${earBezierC1} 0.6 -0.6 ${earBezierC1 + 0.5} -0.6 ${earSize + 0.2}`;
+
+  const renderEar = (side: 'left' | 'right') => {
+    const isLeft = side === 'left';
+    const fillPath = isLeft ? leftEarFillPath : rightEarFillPath;
+    const strokePath = isLeft ? leftEarStrokePath : rightEarStrokePath;
+    const clipId = `landlord-web-ear-clip-${side}`;
+    const blurId = `landlord-web-ear-blur-${side}`;
+    const strokeColor = rimColors
+      ? isLeft
+        ? rimColors.left
+        : rimColors.right
+      : computed.borderColor;
+    const haloColor = rimColors
+      ? isLeft
+        ? rimColors.haloLeft
+        : rimColors.haloRight
+      : '';
+
+    return (
+      <svg
+        aria-hidden="true"
+        width={earSize}
+        height={earSize}
+        viewBox={`0 0 ${earSize} ${earSize}`}
+        className="pointer-events-none absolute top-0 overflow-visible z-10"
+        style={isLeft ? { left: -earSize } : { right: -earSize }}
+      >
+        <defs>
+          <clipPath id={clipId}>
+            <rect x={-4} y={0} width={earSize + 8} height={earSize + 6} />
+          </clipPath>
+          <filter
+            id={blurId}
+            filterUnits="userSpaceOnUse"
+            x={-6}
+            y={0}
+            width={earSize + 12}
+            height={earSize + 12}
+          >
+            <feGaussianBlur stdDeviation="1.6" />
+          </filter>
+        </defs>
+        {hasRimGlow && (
+          <path
+            d={strokePath}
+            fill="none"
+            stroke={haloColor}
+            strokeWidth={3}
+            clipPath={`url(#${clipId})`}
+            filter={`url(#${blurId})`}
+          />
+        )}
+        <path d={fillPath} fill={computed.background} />
+        <path
+          d={strokePath}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={hasRimGlow ? 1.25 : 1}
+        />
+      </svg>
+    );
+  };
   const satelliteGapPx = useAttachedShape ? 12 : 6;
   const satelliteTopPx = isFloating ? targetMarginTop : targetMarginTop + 2;
 
@@ -764,10 +864,10 @@ export function LandlordNotchSimulator() {
             onClick={handleCapsuleClick}
             onAnimationComplete={syncHitRects}
             style={{
-              ...computed.notchStyle,
-              ...(useAttachedShape ? { border: 'none' } : {}),
-              ...(isStealthPeek ? { boxShadow: 'none' } : {}),
+              ['--accent-color' as string]: computed.accent,
+              transformOrigin: '50% 0%',
             }}
+            initial={false}
             animate={{
               width: targetWidth,
               height: targetHeight,
@@ -779,72 +879,109 @@ export function LandlordNotchSimulator() {
             }}
             transition={CAPSULE_SPRING}
             className={`pointer-events-auto relative overflow-visible ${
-              computed.isGlass ? 'backdrop-blur-md' : ''
-            } ${!isExpanded ? 'cursor-pointer' : ''}`}
+              !isExpanded ? 'cursor-pointer' : ''
+            }`}
           >
-            {/* Concave Cubic-Bezier SVG Ears (Attached mode or Stealth Peek mode) */}
+            {/* Outer Tight Rim Halo (z-0, 2-3px neon hug around edge only, never wide fog, zero top glow at y=0 when attached) */}
+            {hasRimGlow && (
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute z-0 ${
+                  useAttachedShape
+                    ? '-left-[1px] -right-[1px] -bottom-[1px]'
+                    : '-inset-[1px]'
+                }`}
+                style={{
+                  ...RIM_MASK_STYLE,
+                  top: useAttachedShape ? bodyRimTop : -1,
+                  padding: useAttachedShape ? '0 2.5px 2.5px 2.5px' : '2.5px',
+                  background: haloGradient,
+                  filter: 'blur(3px)',
+                  borderTopLeftRadius: useAttachedShape ? 0 : 'inherit',
+                  borderTopRightRadius: useAttachedShape ? 0 : 'inherit',
+                  borderBottomLeftRadius: 'inherit',
+                  borderBottomRightRadius: 'inherit',
+                }}
+              />
+            )}
+
+            {/* Opaque Hardware Notch / Floating Capsule Fill Layer (z-10, crisp matte surface) */}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 z-10 ${
+                computed.isGlass ? 'backdrop-blur-md' : ''
+              }`}
+              style={{
+                backgroundColor: computed.background,
+                border:
+                  useAttachedShape || hasRimGlow
+                    ? 'none'
+                    : `1px solid ${computed.borderColor}`,
+                boxShadow: isStealthPeek ? 'none' : computed.notchStyle.boxShadow,
+                borderTopLeftRadius: 'inherit',
+                borderTopRightRadius: 'inherit',
+                borderBottomLeftRadius: 'inherit',
+                borderBottomRightRadius: 'inherit',
+              }}
+            />
+
+            {/* Floating Island Crisp 1.25px Gradient Rim Stroke */}
+            {!useAttachedShape && hasRimGlow && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-10"
+                style={{
+                  ...RIM_MASK_STYLE,
+                  padding: '1.25px',
+                  background: rimGradient,
+                  borderTopLeftRadius: 'inherit',
+                  borderTopRightRadius: 'inherit',
+                  borderBottomLeftRadius: 'inherit',
+                  borderBottomRightRadius: 'inherit',
+                }}
+              />
+            )}
+
+            {/* Concave Cubic-Bezier SVG Ears & Open-Top Body Rim (Attached / Stealth Peek mode) */}
             {useAttachedShape && (
               <>
-                <svg
-                  aria-hidden="true"
-                  width={earSize}
-                  height={earSize}
-                  viewBox={`0 0 ${earSize} ${earSize}`}
-                  className="pointer-events-none absolute top-0 overflow-visible"
-                  style={{ left: -earSize }}
-                >
-                  <path
-                    d={`M 0 0 L ${earSize} 0 L ${earSize} ${earSize} C ${earSize} ${earBezierC1} ${earBezierK} 0 0 0 Z`}
-                    fill={computed.background}
-                  />
-                  <path
-                    d={`M 0 0.5 C ${earBezierK} 0.5 ${earSize + 0.5} ${earBezierC1 + 0.5} ${earSize + 0.5} ${earSize}`}
-                    fill="none"
-                    stroke={computed.borderColor}
-                    strokeWidth={1}
-                  />
-                </svg>
+                {renderEar('left')}
+                {renderEar('right')}
 
-                <svg
-                  aria-hidden="true"
-                  width={earSize}
-                  height={earSize}
-                  viewBox={`0 0 ${earSize} ${earSize}`}
-                  className="pointer-events-none absolute top-0 overflow-visible"
-                  style={{ right: -earSize }}
-                >
-                  <path
-                    d={`M 0 0 L ${earSize} 0 C ${earBezierC1} 0 0 ${earBezierC1} 0 ${earSize} Z`}
-                    fill={computed.background}
+                {hasRimGlow ? (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
+                    style={{
+                      ...RIM_MASK_STYLE,
+                      top: bodyRimTop,
+                      padding: '0 1.25px 1.25px 1.25px',
+                      background: rimGradient,
+                      borderBottomLeftRadius: 'inherit',
+                      borderBottomRightRadius: 'inherit',
+                    }}
                   />
-                  <path
-                    d={`M ${earSize} 0.5 C ${earBezierC1} 0.5 -0.5 ${earBezierC1 + 0.5} -0.5 ${earSize}`}
-                    fill="none"
-                    stroke={computed.borderColor}
-                    strokeWidth={1}
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
+                    style={{
+                      top: bodyRimTop,
+                      borderLeft: `1px solid ${computed.borderColor}`,
+                      borderRight: `1px solid ${computed.borderColor}`,
+                      borderBottom: `1px solid ${computed.borderColor}`,
+                      borderTop: 'none',
+                      borderBottomLeftRadius: 'inherit',
+                      borderBottomRightRadius: 'inherit',
+                    }}
                   />
-                </svg>
-
-                {/* Seamless border overlay starting at y = earSize */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0"
-                  style={{
-                    top: Math.min(earSize, targetHeight),
-                    borderLeft: `1px solid ${computed.borderColor}`,
-                    borderRight: `1px solid ${computed.borderColor}`,
-                    borderBottom: `1px solid ${computed.borderColor}`,
-                    borderTop: 'none',
-                    borderBottomLeftRadius: 'inherit',
-                    borderBottomRightRadius: 'inherit',
-                  }}
-                />
+                )}
               </>
             )}
 
             {/* Inner content frame */}
             <div
-              className={`w-full h-full flex overflow-hidden ${
+              className={`relative z-20 w-full h-full flex overflow-hidden ${
                 isStealthPeek
                   ? 'items-center justify-center px-3'
                   : isSlimFocus
@@ -1490,6 +1627,7 @@ export function LandlordNotchSimulator() {
               onChangeAccentColor={setAccentColor}
               onChangeGlassOpacity={setGlassOpacity}
               onToggleGlowMode={setGlowMode}
+              onSelectDualToneGlow={setDualToneGlow}
               onChangeStandbyWidth={setStandbyWidth}
               onChangeMaxSatellites={setMaxSatellites}
               onToggleSatellite={setSatelliteEnabled}

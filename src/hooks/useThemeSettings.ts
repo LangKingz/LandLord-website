@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   ComputedTheme,
+  DualToneGlowId,
   LayoutMode,
   SatelliteId,
   ThemePresetId,
@@ -66,6 +67,7 @@ export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
   accentColor: '#38BDF8',
   glassOpacity: 0.72,
   glowMode: true,
+  dualToneGlow: 'cyan-violet',
   standbyWidth: 196,
   maxSatellites: 2,
   satellites: {
@@ -191,6 +193,10 @@ export function useThemeSettings() {
     setSettings((prev) => ({ ...prev, glowMode }));
   }, []);
 
+  const setDualToneGlow = useCallback((dualToneGlow: DualToneGlowId) => {
+    setSettings((prev) => ({ ...prev, dualToneGlow }));
+  }, []);
+
   const setStandbyWidth = useCallback((standbyWidth: number) => {
     setSettings((prev) => ({
       ...prev,
@@ -276,10 +282,45 @@ export function useThemeSettings() {
       ? 'rgba(15, 23, 42, 0.14)'
       : isGlass
         ? 'rgba(255, 255, 255, 0.14)'
-        : 'rgba(255, 255, 255, 0.1)';
+        : 'rgba(255, 255, 255, 0.08)';
 
-    const shadow = settings.glowMode
-      ? `0 16px 40px -10px rgba(0, 0, 0, 0.72), 0 0 26px -8px ${settings.accentColor}40`
+    const accentPairRight =
+      settings.accentColor.toUpperCase() === '#38BDF8' ? '#8B5CF6' : '#38BDF8';
+    const { r: ar, g: ag, b: ab } = hexToRgb(settings.accentColor);
+    const accentRgba = `rgba(${ar}, ${ag}, ${ab}, 0.55)`;
+
+    const dualToneColors =
+      !settings.glowMode || settings.dualToneGlow === 'off'
+        ? null
+        : settings.dualToneGlow === 'violet-peach'
+          ? {
+              left: '#8B5CF6',
+              right: '#FF8A76',
+              haloLeft: 'rgba(139, 92, 246, 0.55)',
+              haloRight: 'rgba(255, 138, 118, 0.55)',
+            }
+          : settings.dualToneGlow === 'accent-pair'
+            ? {
+                left: settings.accentColor,
+                right: accentPairRight,
+                haloLeft: accentRgba,
+                haloRight:
+                  accentPairRight === '#8B5CF6'
+                    ? 'rgba(139, 92, 246, 0.50)'
+                    : 'rgba(56, 189, 248, 0.50)',
+              }
+            : {
+                left: '#38BDF8',
+                right: '#8B5CF6',
+                haloLeft: 'rgba(56, 189, 248, 0.55)',
+                haloRight: 'rgba(139, 92, 246, 0.55)',
+              };
+
+    const notchShadow = isFloating
+      ? '0 10px 26px -6px rgba(0, 0, 0, 0.65)'
+      : 'none';
+    const panelShadow = settings.glowMode
+      ? `0 14px 36px -10px rgba(0, 0, 0, 0.68), 0 0 10px -2px ${settings.accentColor}48`
       : '0 14px 36px -10px rgba(0, 0, 0, 0.65)';
 
     return {
@@ -287,18 +328,19 @@ export function useThemeSettings() {
       isGlass,
       isLightSurface,
       glowMode: settings.glowMode,
+      dualToneColors,
       background,
       borderColor,
       accent: settings.accentColor,
       notchStyle: {
         backgroundColor: background,
         border: `1px solid ${borderColor}`,
-        boxShadow: shadow,
+        boxShadow: notchShadow,
       },
       panelStyle: {
         backgroundColor: background,
         border: `1px solid ${borderColor}`,
-        boxShadow: shadow,
+        boxShadow: panelShadow,
       },
     };
   }, [settings]);
@@ -312,6 +354,7 @@ export function useThemeSettings() {
     setAccentColor,
     setGlassOpacity,
     setGlowMode,
+    setDualToneGlow,
     setStandbyWidth,
     setMaxSatellites,
     setSatelliteEnabled,

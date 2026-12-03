@@ -14,6 +14,7 @@ import {
 import { ACCENT_SWATCHES, THEME_PRESETS } from '@/hooks/useThemeSettings';
 import type {
   AppUpdateInfo,
+  DualToneGlowId,
   LayoutMode,
   SatelliteId,
   ThemePresetId,
@@ -36,6 +37,7 @@ interface SettingsPanelProps {
   onChangeAccentColor: (hex: string) => void;
   onChangeGlassOpacity: (opacity: number) => void;
   onToggleGlowMode: (enabled: boolean) => void;
+  onSelectDualToneGlow: (glow: DualToneGlowId) => void;
   onChangeStandbyWidth: (width: number) => void;
   onChangeMaxSatellites: (max: 1 | 2 | 3) => void;
   onToggleSatellite: (id: SatelliteId, enabled: boolean) => void;
@@ -91,6 +93,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   onChangeAccentColor,
   onChangeGlassOpacity,
   onToggleGlowMode,
+  onSelectDualToneGlow,
   onChangeStandbyWidth,
   onChangeMaxSatellites,
   onToggleSatellite,
@@ -135,6 +138,38 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     { id: 'battery', label: 'Baterai' },
     { id: 'wifi', label: 'Wi-Fi' },
     { id: 'reminder', label: 'Agenda' },
+  ];
+
+  const dualToneOptions: Array<{
+    id: DualToneGlowId;
+    label: string;
+    left: string;
+    right: string;
+  }> = [
+    {
+      id: 'cyan-violet',
+      label: 'Cyan + Violet',
+      left: '#38BDF8',
+      right: '#8B5CF6',
+    },
+    {
+      id: 'violet-peach',
+      label: 'Violet + Peach',
+      left: '#8B5CF6',
+      right: '#FF8A76',
+    },
+    {
+      id: 'accent-pair',
+      label: 'Follow Accent',
+      left: accentColor,
+      right: '#38BDF8',
+    },
+    {
+      id: 'off',
+      label: 'Off / Matte',
+      left: '#52525B',
+      right: '#27272A',
+    },
   ];
 
   const commitCityDraft = () => {
@@ -519,6 +554,50 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 title="Custom Accent Color"
                 className="landlord-color-input w-5 h-4"
               />
+            </div>
+          </div>
+
+          {/* Dual-Tone Edge Glow Presets */}
+          <div>
+            <span className={`block text-[9.5px] mb-1 ${textSecondary}`}>
+              Dual-Tone Rim Glow
+            </span>
+            <div className="grid grid-cols-2 gap-1">
+              {dualToneOptions.map((opt) => {
+                const active = settings.dualToneGlow === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onSelectDualToneGlow(opt.id)}
+                    className={`flex items-center gap-1.5 px-1.5 py-1 rounded-lg border text-left transition-all cursor-pointer ${cardCls}`}
+                    style={
+                      active
+                        ? {
+                            borderColor: accentColor,
+                            boxShadow: settings.glowMode
+                              ? `0 0 8px -2px ${accentColor}`
+                              : undefined,
+                          }
+                        : undefined
+                    }
+                  >
+                    <span className="inline-flex items-center shrink-0">
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: opt.left }}
+                      />
+                      <span
+                        className="w-2 h-2 rounded-full -ml-0.5 border border-black/30"
+                        style={{ backgroundColor: opt.right }}
+                      />
+                    </span>
+                    <span className={`text-[9px] truncate ${textPrimary}`}>
+                      {opt.label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
