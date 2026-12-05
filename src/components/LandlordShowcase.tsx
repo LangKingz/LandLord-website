@@ -17,19 +17,20 @@ function ShowcaseContent() {
 
   return (
     <div className="relative min-h-screen flex flex-col bg-[#07070A] text-zinc-100 overflow-x-hidden">
-      {/* Subtle reactive ambient aura matching the notch accent */}
+      {/* Subtle reactive ambient aura matching the notch accent & Ambient Aura toggle */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[520px] transition-colors duration-700"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[520px] transition-opacity duration-700"
         style={{
-          background: `radial-gradient(60% 45% at 50% 0%, ${computed.accent}12 0%, rgba(7, 7, 10, 0) 100%)`,
+          opacity: computed.ambientAura ? 1 : 0.25,
+          background: `radial-gradient(58% 45% at 50% 0%, ${computed.accent}18 0%, ${computed.auraSecondary}08 42%, rgba(7, 7, 10, 0) 100%)`,
         }}
       />
 
-      {/* Real-time 100% replicated Desktop Notch pinned at the top edge */}
+      {/* Real-time Landlord v1.1.0 Desktop Notch & Dynamic Island Simulator */}
       <LandlordNotchSimulator />
 
-      {/* Main Landing Content */}
+      {/* Main Landing Content (preserving existing NavbarHint navigation structure) */}
       <div className="relative z-10 flex-1 flex flex-col">
         <NavbarHint />
         <main className="flex-1">

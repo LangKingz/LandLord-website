@@ -1,36 +1,14 @@
 import type { CSSProperties } from 'react';
 
-export type SectionTabId = 'media' | 'calendar' | 'focus' | 'system';
+export type SectionTabId = 'quick' | 'media' | 'utilities' | 'settings';
 
 export type LayoutMode = 'attached' | 'floating';
 
-export type ThemePresetId =
-  | 'solid-black'
-  | 'dark-slate'
-  | 'frosted-glassy'
-  | 'custom';
+export type StandbyMode = 'telemetry' | 'chibi';
 
-export type PomodoroMode =
-  | 'focus'
-  | 'deep'
-  | 'short-break'
-  | 'long-break'
-  | 'custom';
+export type SatelliteId = 'wifi' | 'prayer' | 'audio' | 'battery';
 
-export type SatelliteId = 'audio' | 'battery' | 'wifi' | 'reminder';
-
-export type DualToneGlowId =
-  | 'cyan-violet'
-  | 'violet-peach'
-  | 'accent-pair'
-  | 'off';
-
-export interface DualToneColors {
-  left: string;
-  right: string;
-  haloLeft: string;
-  haloRight: string;
-}
+export type EasterEggMode = 'none' | 'shades' | 'aurora-fire';
 
 export type LyricsMode = 'synced' | 'plain' | 'none';
 
@@ -48,51 +26,33 @@ export interface CursorTrackingPayload {
   cursorY: number;
 }
 
-export interface HitRect {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
-export interface AppUpdateInfo {
-  status: 'up-to-date' | 'update-available' | 'error';
-  latestVersion?: string;
-  downloadUrl?: string;
-  message: string;
+export interface QuickTogglesState {
+  wifi: boolean;
+  bluetooth: boolean;
+  focusMode: boolean;
 }
 
 export interface ThemeSettings {
-  preset: ThemePresetId;
   layoutMode: LayoutMode;
+  standbyMode: StandbyMode;
   backgroundColor: string;
   accentColor: string;
-  glassOpacity: number;
-  glowMode: boolean;
-  dualToneGlow: DualToneGlowId;
-  standbyWidth: number;
-  maxSatellites: 1 | 2 | 3;
+  eyeColor: string;
+  ambientAura: boolean;
   satellites: Record<SatelliteId, boolean>;
   prayerEnabled: boolean;
   prayerCity: string;
-  windowsNotificationsEnabled: boolean;
-  showMiniLyricsInIdle: boolean;
-  defaultFocusMode: boolean;
-  autoHideOnBrowse: boolean;
-  autoCheckUpdates: boolean;
 }
 
 export interface ComputedTheme {
   isFloating: boolean;
-  isGlass: boolean;
-  isLightSurface: boolean;
-  glowMode: boolean;
-  dualToneColors: DualToneColors | null;
+  ambientAura: boolean;
   background: string;
   borderColor: string;
   accent: string;
+  eyeColor: string;
+  auraSecondary: string;
   notchStyle: CSSProperties;
-  panelStyle: CSSProperties;
 }
 
 export interface DemoTrack {
@@ -102,6 +62,8 @@ export interface DemoTrack {
   sourceApp: string;
   duration: number;
   albumArt: string;
+  auroraFrom: string;
+  auroraTo: string;
   syncedLines: LyricLine[];
 }
 
@@ -165,11 +127,27 @@ export interface SystemStatsData {
   netUpMbps: number;
 }
 
+export interface LatestReleaseInfo {
+  version: string;
+  tagName: string;
+  downloadUrl: string;
+  releasePageUrl: string;
+  fileSizeLabel: string;
+  assetName: string | null;
+  isLoading: boolean;
+  fromApi: boolean;
+}
+
+export const GITHUB_RELEASE_API_URL =
+  'https://api.github.com/repos/LangKingz/LandLord-website/releases/latest';
+
+export const GITHUB_RELEASE_FALLBACK_URL =
+  'https://github.com/LangKingz/LandLord-website/releases/latest';
 
 export const DOWNLOAD_CONFIG = {
-  appName: "Landlord",
-  version: "v1.0",
-  fileSize: "119 MB",
-  osRequirement: "Windows 10 / 11 (64-bit)",
-  downloadUrl: "https://github.com/LangKingz/LandLord-website/releases/download/versione-news/Dragonland.Setup.1.0.0.exe",
+  appName: 'Landlord',
+  version: 'v1.1.0',
+  fileSize: '~119 MB',
+  osRequirement: 'Windows 10 / 11 (64-bit)',
+  downloadUrl: GITHUB_RELEASE_FALLBACK_URL,
 };

@@ -1,87 +1,57 @@
 'use client';
 
-import React, {
-  CSSProperties,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bell,
-  CalendarDays,
-  Cpu,
+  Languages,
+  LayoutGrid,
   Moon,
-  Music,
+  Music2,
+  PanelTop,
   Pin,
-  Pipette,
-  Settings,
-  Timer,
-  Volume,
-  Volume1,
-  Volume2,
-  VolumeX,
-  Wifi,
+  SlidersHorizontal,
+  Sparkles,
+  X,
 } from 'lucide-react';
 import { useNotchSimulator } from '@/context/NotchSimulatorContext';
-import type { HitRect, SatelliteId, SectionTabId } from '@/types/landlord';
-import { CalendarSection } from './CalendarSection';
-import { FocusSection } from './FocusSection';
-import { LandlordAvatar } from './LandlordAvatar';
-import { MediaSection } from './MediaSection';
+import type { SectionTabId } from '@/types/landlord';
+import { DragonBotAvatar } from './DragonBotAvatar';
+import { MiniSettingsTab } from './MiniSettingsTab';
+import { QuickSettingsTab } from './QuickSettingsTab';
 import { SatellitePill } from './SatellitePills';
-import { SettingsPanel } from './SettingsPanel';
-import { SystemSection } from './SystemSection';
+import { SplitMediaTab } from './SplitMediaTab';
+import { UtilitiesTab } from './UtilitiesTab';
 
-interface BrowserEyeDropper {
-  open: () => Promise<{ sRGBHex: string }>;
-}
-
-declare global {
-  interface Window {
-    EyeDropper?: new () => BrowserEyeDropper;
-  }
-}
-
-const SECTION_TABS: Array<{
+const DOCK_TABS: Array<{
   id: SectionTabId;
   label: string;
   Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }> = [
-  { id: 'media', label: 'Media', Icon: Music },
-  { id: 'calendar', label: 'Kalender', Icon: CalendarDays },
-  { id: 'focus', label: 'Pomodoro', Icon: Timer },
-  { id: 'system', label: 'System', Icon: Cpu },
+  { id: 'quick', label: 'Quick', Icon: LayoutGrid },
+  { id: 'media', label: 'Media', Icon: Music2 },
+  { id: 'utilities', label: 'Tools', Icon: Languages },
+  { id: 'settings', label: 'Style', Icon: SlidersHorizontal },
 ];
 
-const STANDBY_EQ_BARS = [
-  { heights: ['28%', '92%', '44%', '80%', '28%'], duration: 0.76, delay: 0 },
-  { heights: ['36%', '66%', '100%', '48%', '36%'], duration: 0.9, delay: 0.12 },
-  { heights: ['24%', '86%', '38%', '95%', '24%'], duration: 0.68, delay: 0.06 },
-  { heights: ['38%', '100%', '50%', '72%', '38%'], duration: 0.84, delay: 0.16 },
+// 5-bar mini waveform equalizer for right side of Standby Capsule
+const STANDBY_WAVEFORM_BARS = [
+  { heights: ['28%', '86%', '42%', '74%', '28%'], idle: '32%', duration: 0.78, delay: 0 },
+  { heights: ['40%', '62%', '98%', '46%', '40%'], idle: '55%', duration: 0.9, delay: 0.08 },
+  { heights: ['24%', '96%', '36%', '88%', '24%'], idle: '72%', duration: 0.72, delay: 0.14 },
+  { heights: ['36%', '74%', '92%', '44%', '36%'], idle: '48%', duration: 0.84, delay: 0.05 },
+  { heights: ['26%', '82%', '48%', '68%', '26%'], idle: '30%', duration: 0.76, delay: 0.18 },
 ];
 
 const CAPSULE_SPRING = {
   type: 'spring' as const,
-  stiffness: 380,
-  damping: 32,
-  mass: 0.8,
-};
-
-const RIM_MASK_STYLE: CSSProperties = {
-  maskImage: 'linear-gradient(#fff 0 0), linear-gradient(#fff 0 0)',
-  maskOrigin: 'content-box, border-box',
-  maskClip: 'content-box, border-box',
-  maskComposite: 'exclude',
-  WebkitMaskImage: 'linear-gradient(#fff 0 0), linear-gradient(#fff 0 0)',
-  WebkitMaskOrigin: 'content-box, border-box',
-  WebkitMaskClip: 'content-box, border-box',
-  WebkitMaskComposite: 'xor',
+  stiffness: 360,
+  damping: 30,
+  mass: 0.85,
 };
 
 function formatDigitalClock(date: Date | null): string {
-  if (!date) return '--:--';
+  if (!date) return '22:10';
   return date.toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
@@ -89,305 +59,76 @@ function formatDigitalClock(date: Date | null): string {
   });
 }
 
-function formatMiniTimer(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-function toHitRect(el: HTMLElement | null): HitRect | null {
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  if (r.width <= 0 || r.height <= 0) return null;
-  return {
-    left: Math.round(r.left),
-    top: Math.round(r.top),
-    right: Math.round(r.right),
-    bottom: Math.round(r.bottom),
-  };
-}
-
-function sameRect(a: HitRect | null, b: HitRect | null): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  return (
-    a.left === b.left &&
-    a.top === b.top &&
-    a.right === b.right &&
-    a.bottom === b.bottom
-  );
-}
-
 export function LandlordNotchSimulator() {
   const {
     cursor,
-    idleSeconds,
     theme: {
       settings,
       computed,
-      selectPreset,
       setLayoutMode,
-      setBackgroundColor,
+      setStandbyMode,
       setAccentColor,
-      setGlassOpacity,
-      setGlowMode,
-      setDualToneGlow,
-      setStandbyWidth,
-      setMaxSatellites,
-      setSatelliteEnabled,
-      setPrayerEnabled,
-      setPrayerCity,
-      setWindowsNotificationsEnabled,
-      setShowMiniLyricsInIdle,
-      setDefaultFocusMode,
-      setAutoHideOnBrowse,
-      setAutoCheckUpdates,
+      setEyeColor,
+      setAmbientAura,
       resetTheme,
     },
     now,
-    agenda,
     prayerSchedule,
-    pomodoro,
     media,
-    sysVolume,
-    sysStats,
-    telemetryState: { telemetry, chargingFlash, wifiConnectedToast },
-    windowContext,
+    telemetryState: { telemetry, wifiConnectedToast },
     lyrics,
     activeTab,
     setActiveTab,
-    showLyrics,
-    setShowLyrics,
     isHovered,
     setIsHovered,
     isPinned,
     setIsPinned,
-    isFocusMode,
-    setIsFocusMode,
-    isSettingsOpen,
-    setIsSettingsOpen,
-    isTrayHidden,
-    topPendingTodo,
+    quickToggles,
+    toggleWifiQuick,
+    toggleBluetoothQuick,
+    toggleFocusQuick,
+    screenshotFlash,
+    triggerScreenshotQuick,
+    easterEgg,
+    easterEggClicks,
+    registerMascotClick,
     windowsNotifToast,
-    setWindowsNotifToast,
-    appVersion,
-    updateInfo,
-    isCheckingUpdate,
     statusToast,
-    handleCheckForUpdates,
-    handleOpenDownloadPage,
-    handleResetPosition,
-    handleQuitApp,
-    handleRestoreFromTray,
   } = useNotchSimulator();
 
-  const [copiedToast, setCopiedToast] = useState<{
-    text: string;
-    swatch: string;
-  } | null>(null);
-  const copiedToastTimerRef = useRef<number | null>(null);
-
-  const capsuleRef = useRef<HTMLDivElement | null>(null);
-  const settingsRef = useRef<HTMLDivElement | null>(null);
-  const satelliteElsRef = useRef<Partial<Record<SatelliteId, HTMLElement | null>>>({});
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const hoverLeaveTimerRef = useRef<number | null>(null);
-  const isDraggingRef = useRef(false);
   const isColorPickerOpenRef = useRef(false);
   const isPinnedRef = useRef(isPinned);
-  const lastSentRef = useRef<{
-    capsule: HitRect | null;
-    satellites: HitRect[];
-    settings: HitRect | null;
-    isDragging: boolean;
-  }>({ capsule: null, satellites: [], settings: null, isDragging: false });
 
   useEffect(() => {
     isPinnedRef.current = isPinned;
   }, [isPinned]);
 
   useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
     return () => {
-      if (copiedToastTimerRef.current !== null) {
-        window.clearTimeout(copiedToastTimerRef.current);
-      }
+      mq.removeEventListener('change', sync);
       if (hoverLeaveTimerRef.current !== null) {
         window.clearTimeout(hoverLeaveTimerRef.current);
       }
     };
   }, []);
 
-  // Automatically dismiss Windows notification banner if Focus Mode turns ON or toggle turns OFF
   useEffect(() => {
-    if (isFocusMode || !settings.windowsNotificationsEnabled) {
-      const clearTimer = window.setTimeout(() => {
-        setWindowsNotifToast(null);
-      }, 0);
-      return () => window.clearTimeout(clearTimer);
-    }
-  }, [isFocusMode, settings.windowsNotificationsEnabled, setWindowsNotifToast]);
-
-  const isExpanded = isHovered || isPinned || isSettingsOpen;
-  const isFloating = computed.isFloating;
-  const effectiveMuted = sysVolume.isMuted || sysVolume.level === 0;
-  const clockLabel = formatDigitalClock(now);
-
-  const reminderPillText = pomodoro.isRunning
-    ? formatMiniTimer(pomodoro.secondsLeft)
-    : settings.prayerEnabled && prayerSchedule.nextPrayer
-      ? `${prayerSchedule.nextPrayer.name} · ${prayerSchedule.nextPrayer.countdownLabel}`
-      : agenda.nextAgenda
-        ? `${agenda.nextAgenda.title} · ${agenda.nextAgenda.countdownLabel}`
-        : topPendingTodo ?? '';
-
-  const candidateSatellites: SatelliteId[] = [];
-  if (settings.satellites.audio && media.status === 'Playing') {
-    candidateSatellites.push('audio');
-  }
-  if (settings.satellites.battery) {
-    candidateSatellites.push('battery');
-  }
-  if (settings.satellites.wifi) {
-    candidateSatellites.push('wifi');
-  }
-  if (settings.satellites.reminder && reminderPillText) {
-    candidateSatellites.push('reminder');
-  }
-
-  const visibleSatellites = candidateSatellites.slice(0, settings.maxSatellites);
-  const visibleSatellitesKey = visibleSatellites.join(',');
-  const wifiHandledByPill =
-    visibleSatellites.includes('wifi') &&
-    !(settings.autoHideOnBrowse && windowContext.shouldAutoHide) &&
-    !isFocusMode;
-
-  const activeCapsuleToast = copiedToast
-    ? {
-        text: copiedToast.text,
-        subText: '',
-        swatch: copiedToast.swatch,
-        kind: 'color' as const,
-      }
-    : windowsNotifToast
-      ? {
-          text: windowsNotifToast.title || windowsNotifToast.appName,
-          subText: windowsNotifToast.body
-            ? `${windowsNotifToast.appName} • ${windowsNotifToast.body}`
-            : windowsNotifToast.appName,
-          swatch: undefined,
-          kind: 'notif' as const,
-        }
-      : wifiConnectedToast && !wifiHandledByPill
-        ? {
-            text: `Terhubung • ${wifiConnectedToast.ssid}`,
-            subText: '',
-            swatch: undefined,
-            kind: 'wifi' as const,
-          }
-        : prayerSchedule.activeAdzan
-          ? {
-              text: `Waktu ${prayerSchedule.activeAdzan.name} · ${prayerSchedule.activeAdzan.time}`,
-              subText: '',
-              swatch: undefined,
-              kind: 'adzan' as const,
-            }
-          : null;
-
-  const isToastOverlayVisible = !isExpanded && Boolean(activeCapsuleToast);
-  const isVolumeHudVisible =
-    !isExpanded &&
-    !isToastOverlayVisible &&
-    sysVolume.showVolumeHud &&
-    (!isFocusMode || isHovered);
-  const isStealthPeek =
-    !isExpanded &&
-    !isToastOverlayVisible &&
-    !isVolumeHudVisible &&
-    settings.autoHideOnBrowse &&
-    windowContext.shouldAutoHide;
-  const isSlimFocus =
-    !isExpanded &&
-    !isToastOverlayVisible &&
-    !isVolumeHudVisible &&
-    !isStealthPeek &&
-    isFocusMode;
-
-  const isStandbyPlaying =
-    !isExpanded &&
-    !isToastOverlayVisible &&
-    !isVolumeHudVisible &&
-    !isStealthPeek &&
-    !isSlimFocus &&
-    media.status === 'Playing';
-
-  const showStandbyLyricsStrip =
-    isStandbyPlaying && settings.showMiniLyricsInIdle;
-
-  const hasStandbyLyric =
-    showStandbyLyricsStrip &&
-    lyrics.mode === 'synced' &&
-    Boolean(lyrics.activeLyricText);
-
-  const standbyMarqueeLabel = media.artist
-    ? `${media.title}  —  ${media.artist}`
-    : media.title || 'Playing';
-  const showSatellites =
-    !isExpanded &&
-    !isToastOverlayVisible &&
-    !isVolumeHudVisible &&
-    !isStealthPeek &&
-    !isSlimFocus &&
-    visibleSatellites.length > 0;
-
-  const leftSatellites = showSatellites
-    ? visibleSatellites.filter((_, idx) => idx % 2 === 1)
-    : [];
-  const rightSatellites = showSatellites
-    ? visibleSatellites.filter((_, idx) => idx % 2 === 0)
-    : [];
-  const hasAudioSatellite =
-    showSatellites && visibleSatellites.includes('audio');
-
-  const registerSatelliteRef = useCallback(
-    (id: SatelliteId, el: HTMLElement | null) => {
-      satelliteElsRef.current[id] = el;
-    },
-    []
-  );
-
-  // Track settled bounding boxes of capsule + active satellite pills + SettingsPanel
-  const syncHitRects = useCallback(() => {
-    const capsule = toHitRect(capsuleRef.current);
-    const satellites: HitRect[] = showSatellites
-      ? visibleSatellites
-          .map((id) => toHitRect(satelliteElsRef.current[id] ?? null))
-          .filter((r): r is HitRect => r !== null)
-      : [];
-    const settingsRect = isSettingsOpen ? toHitRect(settingsRef.current) : null;
-    const isDragging = isDraggingRef.current;
-
-    const prev = lastSentRef.current;
-    const sameSatellites =
-      prev.satellites.length === satellites.length &&
-      prev.satellites.every((r, idx) => sameRect(r, satellites[idx] ?? null));
-
-    if (
-      sameRect(prev.capsule, capsule) &&
-      sameSatellites &&
-      sameRect(prev.settings, settingsRect) &&
-      prev.isDragging === isDragging
-    ) {
-      return;
-    }
-
-    lastSentRef.current = {
-      capsule,
-      satellites,
-      settings: settingsRect,
-      isDragging,
+    const handleWindowFocus = () => {
+      if (!isColorPickerOpenRef.current) return;
+      window.setTimeout(() => {
+        isColorPickerOpenRef.current = false;
+      }, 250);
     };
-  }, [isSettingsOpen, showSatellites, visibleSatellites]);
+    window.addEventListener('focus', handleWindowFocus);
+    return () => window.removeEventListener('focus', handleWindowFocus);
+  }, []);
 
-  // Hysteresis-protected pointer hover for smooth open/close transitions
   const handlePointerEnterIsland = useCallback(() => {
     if (hoverLeaveTimerRef.current) {
       window.clearTimeout(hoverLeaveTimerRef.current);
@@ -401,471 +142,152 @@ export function LandlordNotchSimulator() {
       window.clearTimeout(hoverLeaveTimerRef.current);
     }
     hoverLeaveTimerRef.current = window.setTimeout(() => {
-      if (isDraggingRef.current || isColorPickerOpenRef.current) {
-        return;
-      }
+      if (isColorPickerOpenRef.current) return;
       setIsHovered(false);
-      if (!isPinnedRef.current) {
-        setIsSettingsOpen(false);
-      }
-    }, 160);
-  }, [setIsHovered, setIsSettingsOpen]);
+    }, 180);
+  }, [setIsHovered]);
 
-  // Sync hit rects cleanly after layout changes or ResizeObserver ticks
-  useEffect(() => {
-    let rafOrTimer = window.setTimeout(syncHitRects, 30);
-
-    const observer = new ResizeObserver(() => {
-      window.clearTimeout(rafOrTimer);
-      rafOrTimer = window.setTimeout(syncHitRects, 45);
-    });
-
-    if (capsuleRef.current) observer.observe(capsuleRef.current);
-    for (const id of visibleSatellites) {
-      const satEl = satelliteElsRef.current[id];
-      if (satEl) observer.observe(satEl);
+  const handleCapsuleClick = useCallback(() => {
+    if (!isPinned) {
+      setIsHovered(true);
+      setIsPinned(true);
     }
-    if (isSettingsOpen && settingsRef.current) {
-      observer.observe(settingsRef.current);
-    }
-
-    return () => {
-      window.clearTimeout(rafOrTimer);
-      observer.disconnect();
-    };
-  }, [
-    syncHitRects,
-    isExpanded,
-    isToastOverlayVisible,
-    isVolumeHudVisible,
-    isStealthPeek,
-    isSettingsOpen,
-    isFocusMode,
-    isPinned,
-    activeTab,
-    showLyrics,
-    isStandbyPlaying,
-    showSatellites,
-    visibleSatellites,
-    visibleSatellitesKey,
-    telemetry.batteryPercent,
-    telemetry.pingMs,
-    telemetry.networkName,
-    wifiConnectedToast,
-    windowsNotifToast,
-    settings.layoutMode,
-    settings.preset,
-    settings.standbyWidth,
-    settings.glowMode,
-    settings.dualToneGlow,
-    settings.prayerEnabled,
-  ]);
-
-  // Track pointer dragging & release color picker flag safely on window focus
-  const handleBeginPointerDrag = useCallback(() => {
-    isDraggingRef.current = true;
-    syncHitRects();
-  }, [syncHitRects]);
-
-  useEffect(() => {
-    const endDrag = () => {
-      if (!isDraggingRef.current) return;
-      isDraggingRef.current = false;
-      syncHitRects();
-    };
-
-    const handleWindowFocus = () => {
-      if (!isColorPickerOpenRef.current) return;
-      window.setTimeout(() => {
-        isColorPickerOpenRef.current = false;
-      }, 250);
-    };
-
-    window.addEventListener('pointerup', endDrag);
-    window.addEventListener('pointercancel', endDrag);
-    window.addEventListener('blur', endDrag);
-    window.addEventListener('focus', handleWindowFocus);
-
-    return () => {
-      window.removeEventListener('pointerup', endDrag);
-      window.removeEventListener('pointercancel', endDrag);
-      window.removeEventListener('blur', endDrag);
-      window.removeEventListener('focus', handleWindowFocus);
-    };
-  }, [syncHitRects]);
-
-  // Screen Eyedropper handler -> pick HEX color, copy to clipboard, and show short toast
-  const handlePickScreenColor = useCallback(
-    async (e: React.MouseEvent) => {
-      e.stopPropagation();
-      if (!window.EyeDropper) {
-        setCopiedToast({ text: 'Eyedropper unsupported', swatch: '#EF4444' });
-        if (copiedToastTimerRef.current !== null) {
-          window.clearTimeout(copiedToastTimerRef.current);
-        }
-        copiedToastTimerRef.current = window.setTimeout(() => {
-          setCopiedToast(null);
-        }, 2500);
-        return;
-      }
-
-      isColorPickerOpenRef.current = true;
-      isDraggingRef.current = true;
-      syncHitRects();
-
-      try {
-        window.focus();
-        const dropper = new window.EyeDropper();
-        const result = await dropper.open();
-        const hex = result.sRGBHex.toUpperCase();
-
-        await navigator.clipboard?.writeText(hex);
-
-        setCopiedToast({ text: `Copied ${hex}`, swatch: hex });
-        if (copiedToastTimerRef.current !== null) {
-          window.clearTimeout(copiedToastTimerRef.current);
-        }
-        copiedToastTimerRef.current = window.setTimeout(() => {
-          setCopiedToast(null);
-          copiedToastTimerRef.current = null;
-        }, 2800);
-      } catch {
-        // User pressed Esc or aborted screen color picking
-      } finally {
-        isDraggingRef.current = false;
-        isColorPickerOpenRef.current = false;
-        syncHitRects();
-      }
-    },
-    [syncHitRects]
-  );
-
-  const handleTogglePin = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsPinned((prev) => {
-      const next = !prev;
-      if (next && isFocusMode) {
-        setIsFocusMode(false);
-      }
-      return next;
-    });
-  };
-
-  const handleToggleFocusMode = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsFocusMode((prev) => {
-      const next = !prev;
-      if (next) {
-        setIsPinned(false);
-        setIsSettingsOpen(false);
-        setIsHovered(false);
-      }
-      return next;
-    });
-  };
-
-  const handleStartPomodoroInFocus = useCallback(() => {
-    pomodoro.startTimer();
-    setIsPinned(false);
-    setIsSettingsOpen(false);
-    setIsHovered(false);
-    setIsFocusMode(true);
-  }, [pomodoro, setIsFocusMode, setIsHovered, setIsPinned, setIsSettingsOpen]);
-
-  const handleToggleSettings = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsSettingsOpen((prev) => !prev);
-  };
+  }, [isPinned, setIsHovered, setIsPinned]);
 
   const handleColorPickerActiveChange = useCallback((active: boolean) => {
     isColorPickerOpenRef.current = active;
   }, []);
 
-  const handleResetSettings = useCallback(() => {
-    resetTheme();
-    setIsFocusMode(false);
-  }, [resetTheme, setIsFocusMode]);
+  const isExpanded = isHovered || isPinned;
+  const isFloating = computed.isFloating;
+  const isPlaying = media.status === 'Playing';
+  const clockLabel = formatDigitalClock(now);
 
-  const handleNotchWheel = useCallback(
-    (e: React.WheelEvent) => {
-      if (!isHovered && !isExpanded) return;
-      if (e.deltaY === 0) return;
-      const step = e.deltaY < 0 ? 4 : -4;
-      sysVolume.adjustVolumeBy(step);
-    },
-    [isHovered, isExpanded, sysVolume]
-  );
+  // Toast overlay inside standby capsule (Windows notif / Wi-Fi / Adzan)
+  const activeCapsuleToast = windowsNotifToast
+    ? {
+        title: windowsNotifToast.title || windowsNotifToast.appName,
+        subText: windowsNotifToast.body
+          ? `${windowsNotifToast.appName} • ${windowsNotifToast.body}`
+          : windowsNotifToast.appName,
+        kind: 'notif' as const,
+      }
+    : prayerSchedule.activeAdzan
+      ? {
+          title: `Waktu ${prayerSchedule.activeAdzan.name} · ${prayerSchedule.activeAdzan.time}`,
+          subText: prayerSchedule.city,
+          kind: 'adzan' as const,
+        }
+      : null;
 
-  const handleCapsuleClick = useCallback(() => {
-    if (!isExpanded) {
-      setIsHovered(true);
-      setIsPinned(true);
-    }
-  }, [isExpanded, setIsHovered, setIsPinned]);
+  const isToastVisible = !isExpanded && Boolean(activeCapsuleToast);
+  const showSatellites = !isExpanded && !isToastVisible;
 
-  // Ultra-minimalist proportions with configurable Standby Spacing (140px - 260px)
-  const targetWidth = isExpanded
-    ? activeTab === 'focus'
-      ? 372
-      : 340
-    : isToastOverlayVisible
-      ? activeCapsuleToast?.kind === 'notif'
-        ? 296
-        : 240
-      : isVolumeHudVisible
-        ? 284
-        : isStealthPeek
-          ? 104
-          : isSlimFocus
-            ? 96
-            : showStandbyLyricsStrip
-              ? Math.max(240, settings.standbyWidth)
-              : isStandbyPlaying && !hasAudioSatellite
-                ? Math.max(200, settings.standbyWidth)
-                : settings.standbyWidth;
+  const prayerPillText = prayerSchedule.nextPrayer
+    ? `${prayerSchedule.nextPrayer.name} · ${prayerSchedule.nextPrayer.countdownLabel}`
+    : 'Jadwal Sholat';
 
-  const targetHeight = isExpanded
-    ? activeTab === 'media'
-      ? media.hasActiveSession
-        ? showLyrics
-          ? 292
-          : 210
-        : showLyrics
-          ? 268
-          : 186
-      : activeTab === 'calendar'
-        ? settings.prayerEnabled
+  // Dimensions: symmetrical expansion from top center
+  const desktopExpandedWidth =
+    activeTab === 'media'
+      ? 516
+      : activeTab === 'utilities'
+        ? 488
+        : 478;
+
+  const desktopExpandedHeight =
+    activeTab === 'media'
+      ? 282
+      : activeTab === 'utilities'
+        ? 286
+        : activeTab === 'settings'
           ? 294
-          : 236
-        : activeTab === 'focus'
-          ? 232
-          : 228
-    : isToastOverlayVisible
-      ? activeCapsuleToast?.kind === 'notif'
-        ? 44
-        : 32
-      : isVolumeHudVisible
-        ? 40
-        : isStealthPeek
-          ? 8
-          : isSlimFocus
-            ? 22
-            : 32;
+          : 274;
 
-  const targetMarginTop = isStealthPeek ? 0 : isFloating ? 10 : 0;
+  const targetWidth = isExpanded
+    ? isMobileViewport
+      ? 352
+      : desktopExpandedWidth
+    : isToastVisible
+      ? 296
+      : 228;
 
-  const useAttachedShape = !isFloating || isStealthPeek;
-  const topRadius = useAttachedShape
-    ? 0
-    : isExpanded
-      ? 24
-      : isVolumeHudVisible
-        ? 20
-        : isSlimFocus
-          ? 11
-          : activeCapsuleToast?.kind === 'notif'
-            ? 22
-            : 16;
-  const bottomRadius = useAttachedShape
-    ? isExpanded
-      ? 20
-      : isVolumeHudVisible
-        ? 18
-        : isStealthPeek
-          ? 4
-          : isSlimFocus
-            ? 11
-            : 18
-    : isExpanded
-      ? 24
-      : isVolumeHudVisible
-        ? 20
-        : isSlimFocus
-          ? 11
-          : activeCapsuleToast?.kind === 'notif'
-            ? 22
-            : 16;
+  const targetHeight: number | 'auto' = isExpanded
+    ? isMobileViewport
+      ? 'auto'
+      : desktopExpandedHeight
+    : isToastVisible
+      ? 46
+      : 36;
 
-  const earSize = isStealthPeek
-    ? 4
-    : isSlimFocus
-      ? 8
-      : targetHeight <= 34
-        ? 12
-        : 14;
+  // Dual shape mode geometry: Attached Notch (top: 0, concave shoulders, rounded-b-[20px]) vs Floating Dynamic Island (top: 12px, rounded-full)
+  const targetMarginTop = isFloating ? 12 : 0;
+  const topRadius = isFloating ? (isExpanded ? 26 : 18) : 0;
+  const bottomRadius = isFloating ? (isExpanded ? 26 : 18) : 20;
+
+  // Concave SVG shoulder curves for Attached Notch Mode
+  const earSize = isExpanded ? 16 : 14;
   const earBezierK = Number((earSize * 0.55228).toFixed(2));
   const earBezierC1 = Number((earSize - earBezierK).toFixed(2));
-  const rimColors = !isStealthPeek ? computed.dualToneColors : null;
-  const hasRimGlow = Boolean(rimColors);
-  const rimGradient = rimColors
-    ? `linear-gradient(90deg, ${rimColors.left} 0%, ${rimColors.right} 100%)`
-    : '';
-  const haloGradient = rimColors
-    ? `linear-gradient(90deg, ${rimColors.haloLeft} 0%, ${rimColors.haloRight} 100%)`
-    : '';
-  const bodyRimTop = Math.min(earSize, targetHeight);
   const leftEarFillPath = `M 0 0 L ${earSize} 0 L ${earSize} ${earSize} C ${earSize} ${earBezierC1} ${earBezierK} 0 0 0 Z`;
-  const leftEarStrokePath = `M 0 0.6 C ${earBezierK} 0.6 ${earSize + 0.6} ${earBezierC1 + 0.5} ${earSize + 0.6} ${earSize + 0.2}`;
+  const leftEarStrokePath = `M 0 0.5 C ${earBezierK} 0.5 ${earSize + 0.5} ${earBezierC1 + 0.4} ${earSize + 0.5} ${earSize + 0.2}`;
   const rightEarFillPath = `M 0 0 L ${earSize} 0 C ${earBezierC1} 0 0 ${earBezierC1} 0 ${earSize} Z`;
-  const rightEarStrokePath = `M ${earSize} 0.6 C ${earBezierC1} 0.6 -0.6 ${earBezierC1 + 0.5} -0.6 ${earSize + 0.2}`;
+  const rightEarStrokePath = `M ${earSize} 0.5 C ${earBezierC1} 0.5 -0.5 ${earBezierC1 + 0.4} -0.5 ${earSize + 0.2}`;
 
-  const renderEar = (side: 'left' | 'right') => {
-    const isLeft = side === 'left';
-    const fillPath = isLeft ? leftEarFillPath : rightEarFillPath;
-    const strokePath = isLeft ? leftEarStrokePath : rightEarStrokePath;
-    const clipId = `landlord-web-ear-clip-${side}`;
-    const blurId = `landlord-web-ear-blur-${side}`;
-    const strokeColor = rimColors
-      ? isLeft
-        ? rimColors.left
-        : rimColors.right
-      : computed.borderColor;
-    const haloColor = rimColors
-      ? isLeft
-        ? rimColors.haloLeft
-        : rimColors.haloRight
-      : '';
+  // Clean horizontal gap so main notch ears + attached satellite ears never collide
+  const satelliteGapPx = isFloating ? 8 : earSize + 18;
 
-    return (
-      <svg
-        aria-hidden="true"
-        width={earSize}
-        height={earSize}
-        viewBox={`0 0 ${earSize} ${earSize}`}
-        className="pointer-events-none absolute top-0 overflow-visible z-10"
-        style={isLeft ? { left: -earSize } : { right: -earSize }}
-      >
-        <defs>
-          <clipPath id={clipId}>
-            <rect x={-4} y={0} width={earSize + 8} height={earSize + 6} />
-          </clipPath>
-          <filter
-            id={blurId}
-            filterUnits="userSpaceOnUse"
-            x={-6}
-            y={0}
-            width={earSize + 12}
-            height={earSize + 12}
-          >
-            <feGaussianBlur stdDeviation="1.6" />
-          </filter>
-        </defs>
-        {hasRimGlow && (
-          <path
-            d={strokePath}
-            fill="none"
-            stroke={haloColor}
-            strokeWidth={3}
-            clipPath={`url(#${clipId})`}
-            filter={`url(#${blurId})`}
-          />
-        )}
-        <path d={fillPath} fill={computed.background} />
-        <path
-          d={strokePath}
-          fill="none"
-          stroke={strokeColor}
-          strokeWidth={hasRimGlow ? 1.25 : 1}
-        />
-      </svg>
-    );
-  };
-  const satelliteGapPx = useAttachedShape ? 12 : 6;
-  const satelliteTopPx = isFloating ? targetMarginTop : targetMarginTop + 2;
-
-  const textPrimary = computed.isLightSurface
-    ? 'text-slate-900'
-    : 'text-white';
-
-  const showTimerBadge =
-    pomodoro.isRunning || pomodoro.secondsLeft < pomodoro.totalSeconds;
-
-  const VolumeHudIcon = effectiveMuted
-    ? VolumeX
-    : sysVolume.level <= 35
-      ? Volume
-      : sysVolume.level <= 70
-        ? Volume1
-        : Volume2;
-
-  const volumeBarColor = effectiveMuted ? '#EF4444' : computed.accent;
-
-  if (isTrayHidden) {
-    return (
-      <div className="fixed top-3 inset-x-0 z-50 flex justify-center pointer-events-none">
-        <motion.button
-          type="button"
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          onClick={handleRestoreFromTray}
-          className="pointer-events-auto flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-white/10 bg-zinc-950/90 backdrop-blur-md text-[11px] font-medium text-zinc-300 hover:text-white hover:border-white/20 transition-colors cursor-pointer shadow-lg"
-        >
-          <span
-            className="w-1.5 h-1.5 rounded-full"
-            style={{ backgroundColor: computed.accent }}
-          />
-          Landlord di Tray — Klik untuk pulihkan
-        </motion.button>
-      </div>
-    );
-  }
+  // Green circular battery telemetry ring calculations (Mode A)
+  const ringRadius = 7.2;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const batteryRatio = Math.max(0.05, Math.min(1, telemetry.batteryPercent / 100));
+  const ringDashOffset = ringCircumference * (1 - batteryRatio);
+  const batteryStrokeColor =
+    telemetry.batteryPercent <= 20 ? '#F43F5E' : '#22C55E';
 
   return (
-    /* Outer wrapper stays fixed top-center & overflow-visible so shadows, ears, satellites, and Settings never clip */
     <div className="fixed top-0 inset-x-0 z-50 flex flex-col items-center justify-start overflow-visible pointer-events-none">
       <div
-        className={`relative flex flex-col items-center overflow-visible ${
-          isStealthPeek ? 'pointer-events-auto pb-3 px-4' : ''
-        }`}
+        className="relative flex flex-col items-center overflow-visible"
         onMouseEnter={handlePointerEnterIsland}
         onMouseLeave={handlePointerLeaveIsland}
       >
         <div className="relative flex items-start justify-center overflow-visible">
-          {/* Left Split Satellite Pills */}
+          {/* LEFT ADAPTIVE SATELLITE: Wi-Fi Ping */}
           <div
-            className="absolute right-full flex items-center justify-end gap-[6px] overflow-visible pointer-events-none"
-            style={{ marginRight: satelliteGapPx, top: satelliteTopPx }}
+            className="hidden sm:flex absolute right-full top-0 items-start justify-end overflow-visible pointer-events-none"
+            style={{ marginRight: satelliteGapPx }}
           >
             <AnimatePresence>
-              {leftSatellites.map((satId) => (
+              {showSatellites && settings.satellites.wifi && (
                 <SatellitePill
-                  key={satId}
-                  id={satId}
-                  registerRef={registerSatelliteRef}
+                  key="sat-wifi"
+                  id="wifi"
                   background={computed.background}
-                  borderColor={computed.borderColor}
                   accentColor={computed.accent}
-                  isGlass={computed.isGlass}
-                  isLightSurface={computed.isLightSurface}
                   isFloating={isFloating}
-                  glowMode={computed.glowMode}
-                  isMuted={effectiveMuted}
+                  ambientAura={computed.ambientAura}
                   telemetry={telemetry}
-                  chargingFlash={chargingFlash}
                   wifiConnectedToast={wifiConnectedToast}
-                  reminderText={reminderPillText}
-                  isPomodoroRunning={pomodoro.isRunning}
-                  onTogglePlay={media.togglePlay}
-                  onClickReminder={() => {
-                    setActiveTab(pomodoro.isRunning ? 'focus' : 'calendar');
+                  prayerText={prayerPillText}
+                  onClickWifi={() => {
+                    setActiveTab('quick');
                     setIsPinned(true);
+                    setIsHovered(true);
                   }}
                 />
-              ))}
+              )}
             </AnimatePresence>
           </div>
 
-          {/* Hardware Notch / Floating Capsule */}
+          {/* MAIN CAPSULE: Attached Notch / Floating Dynamic Island */}
           <motion.div
-            ref={capsuleRef}
             role="region"
-            aria-label="System Notch"
-            onWheel={handleNotchWheel}
+            aria-label="Landlord Interactive Notch Simulator"
             onClick={handleCapsuleClick}
-            onAnimationComplete={syncHitRects}
             style={{
-              ['--accent-color' as string]: computed.accent,
-              transformOrigin: '50% 0%',
+              transformOrigin: 'top center',
+              maxWidth: 'calc(100vw - 24px)',
             }}
             initial={false}
             animate={{
@@ -882,42 +304,54 @@ export function LandlordNotchSimulator() {
               !isExpanded ? 'cursor-pointer' : ''
             }`}
           >
-            {/* Outer Tight Rim Halo (z-0, 2-3px neon hug around edge only, never wide fog, zero top glow at y=0 when attached) */}
-            {hasRimGlow && (
-              <div
-                aria-hidden="true"
-                className={`pointer-events-none absolute z-0 ${
-                  useAttachedShape
-                    ? '-left-[1px] -right-[1px] -bottom-[1px]'
-                    : '-inset-[1px]'
-                }`}
-                style={{
-                  ...RIM_MASK_STYLE,
-                  top: useAttachedShape ? bodyRimTop : -1,
-                  padding: useAttachedShape ? '0 2.5px 2.5px 2.5px' : '2.5px',
-                  background: haloGradient,
-                  filter: 'blur(3px)',
-                  borderTopLeftRadius: useAttachedShape ? 0 : 'inherit',
-                  borderTopRightRadius: useAttachedShape ? 0 : 'inherit',
-                  borderBottomLeftRadius: 'inherit',
-                  borderBottomRightRadius: 'inherit',
-                }}
-              />
-            )}
+            {/* SOFT RADIAL AMBIENT AURA (Soft radial mist behind capsule — never a rigid neon border line) */}
+            <AnimatePresence>
+              {computed.ambientAura && (
+                <motion.div
+                  key="ambient-radial-aura"
+                  aria-hidden="true"
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{
+                    opacity: [0.68, 0.98, 0.68],
+                    scale: [0.98, 1.03, 0.98],
+                  }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{
+                    opacity: {
+                      duration: 4.6,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    },
+                    scale: {
+                      duration: 4.6,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    },
+                  }}
+                  className="pointer-events-none absolute -z-10"
+                  style={{
+                    left: isExpanded ? -28 : -22,
+                    right: isExpanded ? -28 : -22,
+                    top: isFloating ? -14 : 2,
+                    bottom: isExpanded ? -26 : -18,
+                    borderRadius: isFloating ? 44 : '0 0 40px 40px',
+                    background: `radial-gradient(ellipse 74% 66% at 50% 42%, ${computed.accent}52 0%, ${computed.auraSecondary}2A 46%, transparent 76%)`,
+                    filter: isExpanded ? 'blur(26px)' : 'blur(18px)',
+                  }}
+                />
+              )}
+            </AnimatePresence>
 
-            {/* Opaque Hardware Notch / Floating Capsule Fill Layer (z-10, crisp matte surface) */}
+            {/* PURE MATTE BLACK (#050507) HARDWARE SURFACE */}
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute inset-0 z-10 ${
-                computed.isGlass ? 'backdrop-blur-md' : ''
-              }`}
+              className="pointer-events-none absolute inset-0 z-10"
               style={{
                 backgroundColor: computed.background,
-                border:
-                  useAttachedShape || hasRimGlow
-                    ? 'none'
-                    : `1px solid ${computed.borderColor}`,
-                boxShadow: isStealthPeek ? 'none' : computed.notchStyle.boxShadow,
+                border: isFloating
+                  ? `1px solid ${computed.borderColor}`
+                  : 'none',
+                boxShadow: computed.notchStyle.boxShadow,
                 borderTopLeftRadius: 'inherit',
                 borderTopRightRadius: 'inherit',
                 borderBottomLeftRadius: 'inherit',
@@ -925,70 +359,78 @@ export function LandlordNotchSimulator() {
               }}
             />
 
-            {/* Floating Island Crisp 1.25px Gradient Rim Stroke */}
-            {!useAttachedShape && hasRimGlow && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-10"
-                style={{
-                  ...RIM_MASK_STYLE,
-                  padding: '1.25px',
-                  background: rimGradient,
-                  borderTopLeftRadius: 'inherit',
-                  borderTopRightRadius: 'inherit',
-                  borderBottomLeftRadius: 'inherit',
-                  borderBottomRightRadius: 'inherit',
-                }}
-              />
-            )}
+            {/* CONCAVE SVG SHOULDER CURVES + SUBTLE OPEN-TOP RIM (Attached Notch Mode only) */}
+            <AnimatePresence>
+              {!isFloating && (
+                <motion.div
+                  key="attached-concave-ears"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.16 }}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-10 overflow-visible"
+                  style={{
+                    borderBottomLeftRadius: 'inherit',
+                    borderBottomRightRadius: 'inherit',
+                  }}
+                >
+                  {/* Left Concave SVG Shoulder */}
+                  <svg
+                    width={earSize}
+                    height={earSize}
+                    viewBox={`0 0 ${earSize} ${earSize}`}
+                    className="absolute top-0 overflow-visible"
+                    style={{ left: -earSize }}
+                  >
+                    <path d={leftEarFillPath} fill={computed.background} />
+                    <path
+                      d={leftEarStrokePath}
+                      fill="none"
+                      stroke={computed.borderColor}
+                      strokeWidth={1}
+                    />
+                  </svg>
 
-            {/* Concave Cubic-Bezier SVG Ears & Open-Top Body Rim (Attached / Stealth Peek mode) */}
-            {useAttachedShape && (
-              <>
-                {renderEar('left')}
-                {renderEar('right')}
+                  {/* Right Concave SVG Shoulder */}
+                  <svg
+                    width={earSize}
+                    height={earSize}
+                    viewBox={`0 0 ${earSize} ${earSize}`}
+                    className="absolute top-0 overflow-visible"
+                    style={{ right: -earSize }}
+                  >
+                    <path d={rightEarFillPath} fill={computed.background} />
+                    <path
+                      d={rightEarStrokePath}
+                      fill="none"
+                      stroke={computed.borderColor}
+                      strokeWidth={1}
+                    />
+                  </svg>
 
-                {hasRimGlow ? (
+                  {/* Open-top hairline rim below concave ears */}
                   <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
+                    className="absolute inset-x-0 bottom-0"
                     style={{
-                      ...RIM_MASK_STYLE,
-                      top: bodyRimTop,
-                      padding: '0 1.25px 1.25px 1.25px',
-                      background: rimGradient,
-                      borderBottomLeftRadius: 'inherit',
-                      borderBottomRightRadius: 'inherit',
-                    }}
-                  />
-                ) : (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
-                    style={{
-                      top: bodyRimTop,
+                      top: earSize,
                       borderLeft: `1px solid ${computed.borderColor}`,
                       borderRight: `1px solid ${computed.borderColor}`,
                       borderBottom: `1px solid ${computed.borderColor}`,
-                      borderTop: 'none',
                       borderBottomLeftRadius: 'inherit',
                       borderBottomRightRadius: 'inherit',
                     }}
                   />
-                )}
-              </>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-            {/* Inner content frame */}
+            {/* INNER CONTENT LAYER */}
             <div
-              className={`relative z-20 w-full h-full flex overflow-hidden ${
-                isStealthPeek
-                  ? 'items-center justify-center px-3'
-                  : isSlimFocus
-                    ? 'items-center justify-center px-2 gap-1.5'
-                    : isExpanded
-                      ? 'flex-col'
-                      : 'items-center justify-between px-3.5 gap-2'
+              className={`relative z-20 w-full h-full flex ${
+                isExpanded
+                  ? 'flex-col overflow-hidden'
+                  : 'items-center justify-between px-3.5 overflow-visible'
               }`}
               style={{
                 borderTopLeftRadius: 'inherit',
@@ -997,672 +439,483 @@ export function LandlordNotchSimulator() {
                 borderBottomRightRadius: 'inherit',
               }}
             >
-              {/* STEALTH PEEK */}
-              {isStealthPeek && (
-                <div className="flex items-center justify-center w-full">
+              {/* TOAST OVERLAY IN STANDBY (Windows Notif / Adzan) */}
+              {isToastVisible && activeCapsuleToast && (
+                <div className="flex items-center gap-2.5 w-full min-w-0">
                   <span
-                    className="w-7 h-[2px] rounded-full opacity-75"
-                    style={{
-                      backgroundColor: computed.accent,
-                    }}
-                  />
-                </div>
-              )}
-
-              {/* CAPSULE TOAST NOTIFICATION (Eyedropper HEX / Wi-Fi / Windows Notification / Adzan) */}
-              {isToastOverlayVisible && activeCapsuleToast && (
-                <div className="flex items-center justify-center gap-2 w-full min-w-0">
-                  {activeCapsuleToast.kind === 'color' &&
-                  activeCapsuleToast.swatch ? (
-                    <span
-                      className="w-3 h-3 rounded-full border border-white/25 shrink-0"
-                      style={{ backgroundColor: activeCapsuleToast.swatch }}
-                    />
-                  ) : activeCapsuleToast.kind === 'wifi' ? (
-                    <motion.span
-                      animate={{ scale: [1, 1.25, 1] }}
-                      transition={{ duration: 0.75, repeat: Infinity }}
-                      className="flex items-center shrink-0"
-                    >
-                      <Wifi strokeWidth={2} className="w-3.5 h-3.5 text-emerald-400" />
-                    </motion.span>
-                  ) : (
+                    className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: `${computed.accent}22` }}
+                  >
                     <Bell
-                      strokeWidth={1.75}
-                      className="w-3.5 h-3.5 shrink-0"
+                      strokeWidth={1.9}
+                      className="w-3.5 h-3.5"
                       style={{ color: computed.accent }}
                     />
-                  )}
-                  {activeCapsuleToast.kind === 'notif' ? (
-                    <div className="min-w-0 flex-1 leading-tight">
-                      <p
-                        className={`text-[10.5px] font-medium truncate ${textPrimary}`}
-                      >
-                        {activeCapsuleToast.text}
+                  </span>
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <p className="text-[11px] font-semibold text-white truncate">
+                      {activeCapsuleToast.title}
+                    </p>
+                    {activeCapsuleToast.subText && (
+                      <p className="text-[9.5px] text-zinc-400 truncate">
+                        {activeCapsuleToast.subText}
                       </p>
-                      {activeCapsuleToast.subText && (
-                        <p className="text-[9.5px] text-zinc-400 truncate">
-                          {activeCapsuleToast.subText}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <span
-                      className={`text-[11px] font-medium truncate ${
-                        activeCapsuleToast.kind === 'wifi'
-                          ? 'text-emerald-400'
-                          : textPrimary
-                      }`}
-                    >
-                      {activeCapsuleToast.text}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {/* VOLUME HUD */}
-              {isVolumeHudVisible && (
-                <div className="flex items-center justify-between gap-2.5 w-full">
-                  <LandlordAvatar
-                    cursor={cursor}
-                    idleSeconds={idleSeconds}
-                    isHovered={isHovered}
-                    isExpanded={false}
-                    isFocusMode={isFocusMode}
-                    isSlim={false}
-                    isMuted={effectiveMuted}
-                    isPlaying={media.status === 'Playing'}
-                    isVolumeActive={true}
-                    accentColor={volumeBarColor}
-                    isLightSurface={computed.isLightSurface}
-                  />
-
-                  <div className="flex items-center gap-2 flex-1 min-w-0">
-                    <VolumeHudIcon
-                      strokeWidth={1.75}
-                      className="w-3.5 h-3.5 shrink-0"
-                      style={{ color: volumeBarColor }}
-                    />
-
-                    <div
-                      className={`h-1 flex-1 rounded-full overflow-hidden ${
-                        computed.isLightSurface
-                          ? 'bg-slate-900/12'
-                          : 'bg-white/12'
-                      }`}
-                    >
-                      <motion.div
-                        className="h-full rounded-full"
-                        style={{ backgroundColor: volumeBarColor }}
-                        animate={{
-                          width: `${effectiveMuted ? 0 : sysVolume.level}%`,
-                        }}
-                        transition={{
-                          type: 'spring',
-                          stiffness: 420,
-                          damping: 26,
-                        }}
-                      />
-                    </div>
-
-                    <span
-                      className={`text-[11px] font-medium tabular-nums w-7 text-right shrink-0 ${textPrimary}`}
-                      style={effectiveMuted ? { color: '#EF4444' } : undefined}
-                    >
-                      {effectiveMuted ? 'Mute' : `${sysVolume.level}%`}
-                    </span>
+                    )}
                   </div>
                 </div>
               )}
 
-              {/* SLIM FOCUS MODE */}
-              {isSlimFocus && (
-                <>
-                  <LandlordAvatar
-                    cursor={cursor}
-                    idleSeconds={idleSeconds}
-                    isHovered={isHovered}
-                    isExpanded={false}
-                    isFocusMode={isFocusMode}
-                    isSlim={true}
-                    isMuted={effectiveMuted}
-                    isPlaying={media.status === 'Playing'}
-                    isCelebrating={pomodoro.isCompleted}
-                    accentColor={computed.accent}
-                    isLightSurface={computed.isLightSurface}
-                  />
-                  <span
-                    className="w-1.5 h-1.5 rounded-full shrink-0"
-                    style={{
-                      backgroundColor: computed.accent,
-                    }}
-                  />
-                </>
-              )}
-
-              {/* STANDBY (COMPACT: Avatar + Digital Clock + optional lyrics) */}
-              {!isExpanded &&
-                !isToastOverlayVisible &&
-                !isVolumeHudVisible &&
-                !isStealthPeek &&
-                !isSlimFocus && (
-                  <>
-                    <LandlordAvatar
-                      cursor={cursor}
-                      idleSeconds={idleSeconds}
-                      isHovered={isHovered}
-                      isExpanded={false}
-                      isFocusMode={isFocusMode}
-                      isSlim={false}
-                      isMuted={effectiveMuted}
-                      isPlaying={media.status === 'Playing'}
-                      isCelebrating={pomodoro.isCompleted}
-                      accentColor={computed.accent}
-                      isLightSurface={computed.isLightSurface}
-                    />
-
-                    {showStandbyLyricsStrip && (
-                      <div
-                        className="flex-1 min-w-0 overflow-hidden px-1"
-                        style={{
-                          maskImage:
-                            'linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)',
-                          WebkitMaskImage:
-                            'linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)',
-                        }}
-                      >
-                        {hasStandbyLyric ? (
-                          <AnimatePresence mode="wait" initial={false}>
-                            <motion.p
-                              key={lyrics.activeLyricText}
-                              initial={{ opacity: 0, y: 5 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: -5 }}
-                              transition={{ duration: 0.2, ease: 'easeOut' }}
-                              className={`text-[10.5px] font-medium truncate text-center ${textPrimary}`}
-                              title={lyrics.activeLyricText}
-                            >
-                              {lyrics.activeLyricText}
-                            </motion.p>
-                          </AnimatePresence>
-                        ) : (
-                          <div className="w-full overflow-hidden whitespace-nowrap">
-                            <motion.div
-                              key={standbyMarqueeLabel}
-                              className="inline-flex items-center gap-8"
-                              animate={{ x: ['0%', '-50%'] }}
-                              transition={{
-                                duration: Math.max(
-                                  8,
-                                  standbyMarqueeLabel.length * 0.28
-                                ),
-                                repeat: Infinity,
-                                ease: 'linear',
-                              }}
-                            >
-                              <span
-                                className={`text-[10.5px] font-medium ${textPrimary}`}
-                              >
-                                {standbyMarqueeLabel}
-                              </span>
-                              <span
-                                className={`text-[10.5px] font-medium ${textPrimary}`}
-                                aria-hidden="true"
-                              >
-                                {standbyMarqueeLabel}
-                              </span>
-                            </motion.div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {isStandbyPlaying && !hasAudioSatellite ? (
-                      <div
-                        className="flex items-end gap-[2px] h-3 shrink-0"
-                        aria-hidden="true"
-                      >
-                        {STANDBY_EQ_BARS.map((bar, idx) => (
-                          <motion.span
-                            key={idx}
-                            className="w-[2px] rounded-full"
-                            style={{
-                              backgroundColor: computed.accent,
-                              boxShadow:
-                                computed.glowMode && !effectiveMuted
-                                  ? `0 0 7px ${computed.accent}`
-                                  : 'none',
-                            }}
-                            animate={
-                              !effectiveMuted
-                                ? { height: bar.heights }
-                                : { height: '22%' }
-                            }
-                            transition={
-                              !effectiveMuted
-                                ? {
-                                    duration: bar.duration,
-                                    repeat: Infinity,
-                                    ease: 'easeInOut',
-                                    delay: bar.delay,
-                                  }
-                                : { duration: 0.2 }
-                            }
-                          />
-                        ))}
-                      </div>
-                    ) : (
-                      <span
-                        className={`text-[12px] font-medium tabular-nums tracking-tight shrink-0 ${textPrimary}`}
-                      >
-                        {clockLabel}
-                      </span>
-                    )}
-                  </>
-                )}
-
-              {/* EXPANDED MODE (340px width, borderless whitespace, quiet header, 26px bottom bar) */}
-              {isExpanded && (
-                <>
-                  {/* Quiet Thin Header: Avatar left, 4 borderless muted icons right */}
-                  <header className="flex items-center justify-between px-5 pt-3 pb-1 shrink-0">
-                    <div className="flex items-center gap-2">
-                      <LandlordAvatar
-                        cursor={cursor}
-                        idleSeconds={idleSeconds}
-                        isHovered={isHovered}
-                        isExpanded={isExpanded}
-                        isFocusMode={isFocusMode}
-                        isSlim={false}
-                        isMuted={effectiveMuted}
-                        isPlaying={media.status === 'Playing'}
-                        isCelebrating={pomodoro.isCompleted}
-                        accentColor={computed.accent}
-                        isLightSurface={computed.isLightSurface}
-                      />
-                      {showTimerBadge && (
-                        <span
-                          className="text-[10px] font-medium tabular-nums"
-                          style={{ color: computed.accent }}
+              {/* STANDBY CAPSULE (Mode A: Telemetry Ring | Mode B: Chibi Companion) */}
+              {!isExpanded && !isToastVisible && (
+                <div className="w-full h-full grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  {/* LEFT SLOT: Mode A (Green Battery Telemetry Ring) OR Mode B (Chibi Dragon Companion) */}
+                  <div className="flex items-center justify-start">
+                    <AnimatePresence mode="wait" initial={false}>
+                      {settings.standbyMode === 'telemetry' ? (
+                        <motion.div
+                          key="standby-telemetry-ring"
+                          initial={{ opacity: 0, scale: 0.8 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.8 }}
+                          transition={{ duration: 0.18 }}
+                          className="inline-flex items-center gap-1.5"
+                          title={`Baterai ${telemetry.batteryPercent}%${telemetry.isCharging ? ' (Mengisi)' : ''}`}
                         >
-                          {formatMiniTimer(pomodoro.secondsLeft)}
-                        </span>
-                      )}
-                      {activeCapsuleToast && (
-                        <span
-                          className={`inline-flex items-center gap-1 text-[9.5px] font-medium ${textPrimary}`}
-                        >
-                          {activeCapsuleToast.swatch && (
+                          <div className="relative w-[20px] h-[20px] flex items-center justify-center shrink-0">
+                            <svg
+                              viewBox="0 0 20 20"
+                              className="w-full h-full -rotate-90"
+                              aria-label={`Indikator baterai ${telemetry.batteryPercent}%`}
+                            >
+                              <circle
+                                cx="10"
+                                cy="10"
+                                r={ringRadius}
+                                fill="none"
+                                stroke="rgba(255,255,255,0.12)"
+                                strokeWidth="2.1"
+                              />
+                              <circle
+                                cx="10"
+                                cy="10"
+                                r={ringRadius}
+                                fill="none"
+                                stroke={batteryStrokeColor}
+                                strokeWidth="2.2"
+                                strokeLinecap="round"
+                                strokeDasharray={ringCircumference}
+                                strokeDashoffset={ringDashOffset}
+                                style={{
+                                  filter: `drop-shadow(0 0 4px ${batteryStrokeColor}88)`,
+                                  transition: 'stroke-dashoffset 0.45s ease',
+                                }}
+                              />
+                            </svg>
                             <span
-                              className="w-2 h-2 rounded-full border border-white/25"
+                              className="absolute w-1.5 h-1.5 rounded-full"
                               style={{
-                                backgroundColor: activeCapsuleToast.swatch,
+                                backgroundColor: batteryStrokeColor,
+                                boxShadow: `0 0 6px ${batteryStrokeColor}`,
                               }}
                             />
-                          )}
-                          {activeCapsuleToast.text}
-                        </span>
+                          </div>
+                          <span className="text-[10px] font-medium tabular-nums text-zinc-300">
+                            {telemetry.batteryPercent}%
+                          </span>
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key="standby-chibi-companion"
+                          initial={{ opacity: 0, scale: 0.8 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.8 }}
+                          transition={{ duration: 0.18 }}
+                          className="flex items-center"
+                        >
+                          <DragonBotAvatar
+                            cursor={cursor}
+                            isPlaying={isPlaying}
+                            eyeColor={computed.eyeColor}
+                            accentColor={computed.accent}
+                            size="compact"
+                            easterEgg={easterEgg}
+                            clickProgress={easterEggClicks}
+                            onMascotClick={registerMascotClick}
+                          />
+                        </motion.div>
                       )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* CENTER SLOT: Clean Pure White Real-Time Digital Clock (HH:mm) */}
+                  <div className="flex items-center justify-center gap-1.5">
+                    <span className="text-[13px] font-semibold tabular-nums tracking-tight text-white leading-none">
+                      {clockLabel}
+                    </span>
+                    {quickToggles.focusMode && (
+                      <Moon
+                        strokeWidth={2}
+                        className="w-2.5 h-2.5 shrink-0"
+                        style={{ color: computed.accent }}
+                      />
+                    )}
+                  </div>
+
+                  {/* RIGHT SLOT: 5-Bar Mini Waveform Equalizer */}
+                  <div className="flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        media.togglePlay();
+                      }}
+                      title={
+                        isPlaying
+                          ? 'Musik diputar — klik untuk jeda'
+                          : 'Klik untuk putar musik'
+                      }
+                      aria-label={isPlaying ? 'Jeda musik' : 'Putar musik'}
+                      className="flex items-end gap-[2.5px] h-3.5 px-1 py-0.5 rounded-md hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      {STANDBY_WAVEFORM_BARS.map((bar, idx) => (
+                        <motion.span
+                          key={idx}
+                          className="w-[2px] rounded-full"
+                          style={{
+                            backgroundColor: isPlaying
+                              ? computed.accent
+                              : 'rgba(255,255,255,0.42)',
+                            boxShadow:
+                              isPlaying && computed.ambientAura
+                                ? `0 0 6px ${computed.accent}88`
+                                : 'none',
+                          }}
+                          animate={
+                            isPlaying
+                              ? { height: bar.heights }
+                              : { height: bar.idle }
+                          }
+                          transition={
+                            isPlaying
+                              ? {
+                                  duration: bar.duration,
+                                  repeat: Infinity,
+                                  ease: 'easeInOut',
+                                  delay: bar.delay,
+                                }
+                              : { duration: 0.25 }
+                          }
+                        />
+                      ))}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* EXPANDED CAPSULE CONTENT + FLOATING GLASS DOCK */}
+              {isExpanded && (
+                <>
+                  {/* Compact Top Header inside Expanded Capsule */}
+                  <header
+                    className="flex items-center justify-between px-4 pt-2.5 pb-1.5 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <DragonBotAvatar
+                        cursor={cursor}
+                        isPlaying={isPlaying}
+                        eyeColor={computed.eyeColor}
+                        accentColor={computed.accent}
+                        size="header"
+                        easterEgg={easterEgg}
+                        clickProgress={easterEggClicks}
+                        onMascotClick={registerMascotClick}
+                      />
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[11.5px] font-semibold tabular-nums text-white">
+                          {clockLabel}
+                        </span>
+                        <span className="text-[9.5px] text-zinc-500">·</span>
+                        <span className="text-[10px] text-zinc-400 truncate">
+                          {quickToggles.focusMode
+                            ? 'Focus Aktif'
+                            : isFloating
+                              ? 'Dynamic Island'
+                              : 'Attached Notch'}
+                        </span>
+                      </div>
                     </div>
 
-                    <div
-                      className="flex items-center gap-2.5"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <div className="flex items-center gap-1">
+                      {/* Quick Shape Switch inside header */}
                       <button
                         type="button"
-                        onClick={handlePickScreenColor}
-                        aria-label="Screen Eyedropper"
-                        title="Pipet Warna Layar (Copy HEX)"
-                        className={`p-0.5 transition-colors cursor-pointer ${
-                          computed.isLightSurface
-                            ? 'text-slate-500 hover:text-slate-900'
-                            : 'text-white/35 hover:text-white/90'
-                        }`}
-                      >
-                        <Pipette strokeWidth={1.75} className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleToggleFocusMode}
-                        aria-label="Focus Mode"
-                        title={isFocusMode ? 'Keluar Focus Mode' : 'Focus Mode'}
-                        className={`p-0.5 transition-colors cursor-pointer ${
-                          isFocusMode
-                            ? ''
-                            : computed.isLightSurface
-                              ? 'text-slate-500 hover:text-slate-900'
-                              : 'text-white/35 hover:text-white/90'
-                        }`}
-                        style={
-                          isFocusMode
-                            ? {
-                                color: computed.accent,
-                                filter: computed.glowMode
-                                  ? `drop-shadow(0 0 6px ${computed.accent})`
-                                  : undefined,
-                              }
-                            : undefined
+                        onClick={() =>
+                          setLayoutMode(isFloating ? 'attached' : 'floating')
                         }
+                        title={
+                          isFloating
+                            ? 'Ganti ke Attached Notch Mode'
+                            : 'Ganti ke Floating Dynamic Island Mode'
+                        }
+                        aria-label="Ganti gaya notch"
+                        className="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
                       >
-                        <Moon strokeWidth={1.75} className="w-3.5 h-3.5" />
+                        <PanelTop strokeWidth={1.8} className="w-3.5 h-3.5" />
                       </button>
 
+                      {/* Quick Aura Toggle inside header */}
                       <button
                         type="button"
-                        onClick={handleTogglePin}
-                        aria-label="Pin"
+                        onClick={() => setAmbientAura(!settings.ambientAura)}
+                        title={
+                          settings.ambientAura
+                            ? 'Matikan Ambient Aura'
+                            : 'Nyalakan Ambient Aura'
+                        }
+                        aria-label="Toggle Ambient Aura"
+                        className="p-1.5 rounded-full hover:bg-white/[0.08] transition-colors cursor-pointer"
+                        style={{
+                          color: settings.ambientAura
+                            ? computed.accent
+                            : '#71717A',
+                        }}
+                      >
+                        <Sparkles strokeWidth={1.8} className="w-3.5 h-3.5" />
+                      </button>
+
+                      {/* Pin Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => setIsPinned((p) => !p)}
                         title={isPinned ? 'Lepas Pin' : 'Pin terbuka'}
-                        className={`p-0.5 transition-colors cursor-pointer ${
-                          isPinned
-                            ? ''
-                            : computed.isLightSurface
-                              ? 'text-slate-500 hover:text-slate-900'
-                              : 'text-white/35 hover:text-white/90'
-                        }`}
-                        style={
-                          isPinned
-                            ? {
-                                color: computed.accent,
-                                filter: computed.glowMode
-                                  ? `drop-shadow(0 0 6px ${computed.accent})`
-                                  : undefined,
-                              }
-                            : undefined
-                        }
+                        aria-label={isPinned ? 'Lepas Pin' : 'Pin terbuka'}
+                        className="p-1.5 rounded-full hover:bg-white/[0.08] transition-colors cursor-pointer"
+                        style={{
+                          color: isPinned ? computed.accent : '#71717A',
+                        }}
                       >
-                        <Pin strokeWidth={1.75} className="w-3.5 h-3.5" />
+                        <Pin strokeWidth={1.8} className="w-3.5 h-3.5" />
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={handleToggleSettings}
-                        aria-label="Settings"
-                        title="Pengaturan"
-                        className={`p-0.5 transition-colors cursor-pointer ${
-                          isSettingsOpen
-                            ? ''
-                            : computed.isLightSurface
-                              ? 'text-slate-500 hover:text-slate-900'
-                              : 'text-white/35 hover:text-white/90'
-                        }`}
-                        style={
-                          isSettingsOpen
-                            ? {
-                                color: computed.accent,
-                                filter: computed.glowMode
-                                  ? `drop-shadow(0 0 6px ${computed.accent})`
-                                  : undefined,
-                              }
-                            : undefined
-                        }
-                      >
-                        <Settings strokeWidth={1.75} className="w-3.5 h-3.5" />
-                      </button>
+                      {isPinned && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsPinned(false);
+                            setIsHovered(false);
+                          }}
+                          title="Tutup simulator"
+                          aria-label="Tutup simulator"
+                          className="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                        >
+                          <X strokeWidth={1.9} className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </header>
 
-                  {/* Open, Divider-Free Main Content */}
-                  <main className="flex-1 min-h-0 px-5 py-2 flex items-center">
+                  {/* Main Tab Content Area */}
+                  <main className="flex-1 min-h-0 px-3.5 py-1 flex items-stretch overflow-hidden">
                     <AnimatePresence mode="wait" initial={false}>
+                      {activeTab === 'quick' && (
+                        <motion.div
+                          key="tab-quick"
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.16, ease: 'easeOut' }}
+                          className="w-full h-full"
+                        >
+                          <QuickSettingsTab
+                            accentColor={computed.accent}
+                            quickToggles={quickToggles}
+                            networkName={telemetry.networkName}
+                            screenshotFlash={screenshotFlash}
+                            onToggleWifi={toggleWifiQuick}
+                            onToggleBluetooth={toggleBluetoothQuick}
+                            onToggleFocus={toggleFocusQuick}
+                            onTriggerScreenshot={triggerScreenshotQuick}
+                            title={media.title}
+                            artist={media.artist}
+                            albumArt={media.albumArt}
+                            isPlaying={isPlaying}
+                            position={media.position}
+                            duration={media.duration}
+                            onTogglePlay={media.togglePlay}
+                            onPrev={media.prevTrack}
+                            onNext={media.nextTrack}
+                            onOpenSplitLyrics={() => setActiveTab('media')}
+                          />
+                        </motion.div>
+                      )}
+
                       {activeTab === 'media' && (
                         <motion.div
                           key="tab-media"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          transition={{ duration: 0.14 }}
-                          className="w-full"
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.16, ease: 'easeOut' }}
+                          className="w-full h-full"
                         >
-                          <MediaSection
+                          <SplitMediaTab
                             accentColor={computed.accent}
-                            isLightSurface={computed.isLightSurface}
-                            glowMode={computed.glowMode}
                             title={media.title}
                             artist={media.artist}
                             sourceApp={media.sourceApp}
-                            hasActiveSession={media.hasActiveSession}
-                            status={media.status}
+                            albumArt={media.albumArt}
+                            auroraFrom={media.auroraFrom}
+                            auroraTo={media.auroraTo}
+                            isPlaying={isPlaying}
                             position={media.position}
                             duration={media.duration}
-                            albumArt={media.albumArt}
-                            volume={sysVolume.level}
-                            isMuted={sysVolume.isMuted}
-                            showLyrics={showLyrics}
-                            lyricsMode={lyrics.mode}
+                            trackIndex={media.trackIndex}
+                            tracksCount={media.tracksCount}
                             syncedLines={lyrics.syncedLines}
-                            plainLines={lyrics.plainLines}
                             activeLyricIndex={lyrics.activeIndex}
-                            isLyricsLoading={lyrics.isLoading}
                             onTogglePlay={media.togglePlay}
-                            onNext={media.nextTrack}
                             onPrev={media.prevTrack}
+                            onNext={media.nextTrack}
+                            onSelectTrack={media.selectTrack}
                             onSeek={media.seekTo}
-                            onChangeVolume={(val) =>
-                              sysVolume.setWindowsVolume(val)
+                          />
+                        </motion.div>
+                      )}
+
+                      {activeTab === 'utilities' && (
+                        <motion.div
+                          key="tab-utilities"
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.16, ease: 'easeOut' }}
+                          className="w-full h-full"
+                        >
+                          <UtilitiesTab accentColor={computed.accent} />
+                        </motion.div>
+                      )}
+
+                      {activeTab === 'settings' && (
+                        <motion.div
+                          key="tab-settings"
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.16, ease: 'easeOut' }}
+                          className="w-full h-full"
+                        >
+                          <MiniSettingsTab
+                            settings={settings}
+                            onSelectLayoutMode={setLayoutMode}
+                            onSelectStandbyMode={setStandbyMode}
+                            onChangeEyeColor={setEyeColor}
+                            onChangeAccentColor={setAccentColor}
+                            onToggleAmbientAura={setAmbientAura}
+                            onResetTheme={resetTheme}
+                            onColorPickerActiveChange={
+                              handleColorPickerActiveChange
                             }
-                            onToggleMute={sysVolume.toggleMute}
-                            onToggleLyrics={() => setShowLyrics((s) => !s)}
-                            onBeginPointerDrag={handleBeginPointerDrag}
-                          />
-                        </motion.div>
-                      )}
-
-                      {activeTab === 'calendar' && (
-                        <motion.div
-                          key="tab-calendar"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          transition={{ duration: 0.14 }}
-                          className="w-full"
-                        >
-                          <CalendarSection
-                            now={now}
-                            items={agenda.items}
-                            accentColor={computed.accent}
-                            isLightSurface={computed.isLightSurface}
-                            prayerEnabled={settings.prayerEnabled}
-                            prayerCity={prayerSchedule.city}
-                            prayerTimings={prayerSchedule.timings}
-                            nextPrayer={prayerSchedule.nextPrayer}
-                            prayerLoading={prayerSchedule.isLoading}
-                            prayerError={prayerSchedule.error}
-                            onAddAgenda={agenda.addAgenda}
-                            onToggleAgenda={agenda.toggleAgenda}
-                            onDeleteAgenda={agenda.deleteAgenda}
-                          />
-                        </motion.div>
-                      )}
-
-                      {activeTab === 'focus' && (
-                        <motion.div
-                          key="tab-focus"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          transition={{ duration: 0.14 }}
-                          className="w-full"
-                        >
-                          <FocusSection
-                            accentColor={computed.accent}
-                            isLightSurface={computed.isLightSurface}
-                            glowMode={computed.glowMode}
-                            pomodoroMode={pomodoro.mode}
-                            customMinutes={pomodoro.customMinutes}
-                            totalSeconds={pomodoro.totalSeconds}
-                            secondsLeft={pomodoro.secondsLeft}
-                            isRunning={pomodoro.isRunning}
-                            isCompleted={pomodoro.isCompleted}
-                            onSelectPreset={pomodoro.selectPreset}
-                            onToggleRunning={pomodoro.toggleRunning}
-                            onResetTimer={pomodoro.resetTimer}
-                            onStartAndFocusMode={handleStartPomodoroInFocus}
-                          />
-                        </motion.div>
-                      )}
-
-                      {activeTab === 'system' && (
-                        <motion.div
-                          key="tab-system"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          transition={{ duration: 0.14 }}
-                          className="w-full"
-                        >
-                          <SystemSection
-                            accentColor={computed.accent}
-                            isLightSurface={computed.isLightSurface}
-                            glowMode={computed.glowMode}
-                            stats={sysStats.stats}
-                            cpuHistory={sysStats.cpuHistory}
-                            ramHistory={sysStats.ramHistory}
-                            windowSeconds={sysStats.windowSeconds}
                           />
                         </motion.div>
                       )}
                     </AnimatePresence>
                   </main>
 
-                  {/* Ultra-Slim Bottom Navigation Bar (26px, no thick border, icon + glowing accent dot) */}
-                  <nav
-                    aria-label="Navigasi Section"
+                  {/* FLOATING GLASS DOCK (Bottom Interactive Tab Bar) */}
+                  <div
+                    className="shrink-0 px-3 pt-1.5 pb-2.5 flex justify-center"
                     onClick={(e) => e.stopPropagation()}
-                    className="h-[26px] shrink-0 px-6 pb-1 flex items-center justify-center gap-8"
                   >
-                    {SECTION_TABS.map(({ id, label, Icon }) => {
-                      const active = activeTab === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveTab(id);
-                          }}
-                          title={label}
-                          aria-label={label}
-                          className={`relative h-full px-2 flex flex-col items-center justify-center transition-colors cursor-pointer ${
-                            active
-                              ? textPrimary
-                              : computed.isLightSurface
-                                ? 'text-slate-400 hover:text-slate-700'
-                                : 'text-white/35 hover:text-white/80'
-                          }`}
-                        >
-                          <Icon strokeWidth={1.75} className="w-3.5 h-3.5" />
-                          {active && (
-                            <span
-                              className="absolute bottom-[1px] w-1 h-1 rounded-full"
-                              style={{
-                                backgroundColor: computed.accent,
-                                boxShadow: computed.glowMode
-                                  ? `0 0 8px ${computed.accent}`
-                                  : 'none',
-                              }}
+                    <nav
+                      aria-label="Floating Glass Dock"
+                      className="inline-flex items-center gap-0.5 p-1 rounded-full bg-white/[0.06] backdrop-blur-xl border border-white/[0.11] shadow-[0_8px_24px_rgba(0,0,0,0.55)]"
+                    >
+                      {DOCK_TABS.map(({ id, label, Icon }) => {
+                        const active = activeTab === id;
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => setActiveTab(id)}
+                            aria-current={active ? 'page' : undefined}
+                            className={`relative px-3 py-1 rounded-full inline-flex items-center gap-1.5 text-[10.5px] font-medium transition-colors cursor-pointer ${
+                              active
+                                ? 'text-white'
+                                : 'text-zinc-400 hover:text-zinc-100'
+                            }`}
+                          >
+                            {active && (
+                              <motion.span
+                                layoutId="landlord-floating-glass-dock"
+                                transition={{
+                                  type: 'spring',
+                                  stiffness: 440,
+                                  damping: 32,
+                                }}
+                                className="absolute inset-0 rounded-full bg-white/[0.13] border border-white/[0.14]"
+                                style={{
+                                  boxShadow: `0 0 14px -4px ${computed.accent}77`,
+                                }}
+                              />
+                            )}
+                            <Icon
+                              strokeWidth={1.9}
+                              className="relative z-10 w-3 h-3"
                             />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </nav>
+                            <span className="relative z-10">{label}</span>
+                          </button>
+                        );
+                      })}
+                    </nav>
+                  </div>
                 </>
               )}
             </div>
           </motion.div>
 
-          {/* Right Split Satellite Pills */}
+          {/* RIGHT ADAPTIVE SATELLITE: Prayer Countdown */}
           <div
-            className="absolute left-full flex items-center justify-start gap-[6px] overflow-visible pointer-events-none"
-            style={{ marginLeft: satelliteGapPx, top: satelliteTopPx }}
+            className="hidden sm:flex absolute left-full top-0 items-start justify-start overflow-visible pointer-events-none"
+            style={{ marginLeft: satelliteGapPx }}
           >
             <AnimatePresence>
-              {rightSatellites.map((satId) => (
-                <SatellitePill
-                  key={satId}
-                  id={satId}
-                  registerRef={registerSatelliteRef}
-                  background={computed.background}
-                  borderColor={computed.borderColor}
-                  accentColor={computed.accent}
-                  isGlass={computed.isGlass}
-                  isLightSurface={computed.isLightSurface}
-                  isFloating={isFloating}
-                  glowMode={computed.glowMode}
-                  isMuted={effectiveMuted}
-                  telemetry={telemetry}
-                  chargingFlash={chargingFlash}
-                  wifiConnectedToast={wifiConnectedToast}
-                  reminderText={reminderPillText}
-                  isPomodoroRunning={pomodoro.isRunning}
-                  onTogglePlay={media.togglePlay}
-                  onClickReminder={() => {
-                    setActiveTab(pomodoro.isRunning ? 'focus' : 'calendar');
-                    setIsPinned(true);
-                  }}
-                />
-              ))}
+              {showSatellites &&
+                settings.satellites.prayer &&
+                settings.prayerEnabled && (
+                  <SatellitePill
+                    key="sat-prayer"
+                    id="prayer"
+                    background={computed.background}
+                    accentColor={computed.accent}
+                    isFloating={isFloating}
+                    ambientAura={computed.ambientAura}
+                    telemetry={telemetry}
+                    wifiConnectedToast={wifiConnectedToast}
+                    prayerText={prayerPillText}
+                    onClickPrayer={() => {
+                      prayerSchedule.triggerAdzanPreview();
+                    }}
+                  />
+                )}
             </AnimatePresence>
           </div>
         </div>
 
-        {/* Settings Dropdown Popover directly under the Notch / Island */}
-        <AnimatePresence>
-          {isSettingsOpen && (
-            <SettingsPanel
-              panelRef={settingsRef}
-              settings={settings}
-              accentColor={computed.accent}
-              isGlass={computed.isGlass}
-              isLightSurface={computed.isLightSurface}
-              panelStyle={computed.panelStyle}
-              appVersion={appVersion}
-              updateInfo={updateInfo}
-              isCheckingUpdate={isCheckingUpdate}
-              onSelectPreset={selectPreset}
-              onSelectLayoutMode={setLayoutMode}
-              onChangeBackgroundColor={setBackgroundColor}
-              onChangeAccentColor={setAccentColor}
-              onChangeGlassOpacity={setGlassOpacity}
-              onToggleGlowMode={setGlowMode}
-              onSelectDualToneGlow={setDualToneGlow}
-              onChangeStandbyWidth={setStandbyWidth}
-              onChangeMaxSatellites={setMaxSatellites}
-              onToggleSatellite={setSatelliteEnabled}
-              onTogglePrayerEnabled={setPrayerEnabled}
-              onChangePrayerCity={setPrayerCity}
-              onToggleWindowsNotifications={setWindowsNotificationsEnabled}
-              onToggleMiniLyricsInIdle={setShowMiniLyricsInIdle}
-              onToggleDefaultFocusMode={setDefaultFocusMode}
-              onToggleAutoHideOnBrowse={setAutoHideOnBrowse}
-              onToggleAutoCheckUpdates={setAutoCheckUpdates}
-              onCheckForUpdates={handleCheckForUpdates}
-              onOpenDownloadPage={handleOpenDownloadPage}
-              onResetPosition={handleResetPosition}
-              onQuitApp={handleQuitApp}
-              onResetTheme={handleResetSettings}
-              onClose={() => {
-                isColorPickerOpenRef.current = false;
-                setIsSettingsOpen(false);
-              }}
-              onBeginPointerDrag={handleBeginPointerDrag}
-              onLayoutUpdate={syncHitRects}
-              onColorPickerActiveChange={handleColorPickerActiveChange}
-            />
-          )}
-        </AnimatePresence>
-
-        {/* Subtle Web Simulator Feedback Toast */}
+        {/* Subtle Interactive Feedback Toast beneath the Notch */}
         <AnimatePresence>
           {statusToast && (
             <motion.div
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              className="mt-2 px-3 py-1 rounded-full border border-white/10 bg-zinc-950/90 backdrop-blur-md text-[10.5px] text-zinc-300 shadow-lg pointer-events-none"
+              initial={{ opacity: 0, y: -6, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.96 }}
+              transition={{ duration: 0.18 }}
+              className="mt-2.5 px-3 py-1 rounded-full border border-white/10 bg-[#050507]/95 backdrop-blur-md text-[10.5px] font-medium text-zinc-200 shadow-xl pointer-events-none inline-flex items-center gap-1.5"
             >
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: computed.accent }}
+              />
               {statusToast}
             </motion.div>
           )}

@@ -6,7 +6,7 @@ import { DEMO_TRACKS } from '@/data/demoContent';
 export function useWindowsMedia() {
   const [trackIndex, setTrackIndex] = useState(0);
   const [status, setStatus] = useState<'Playing' | 'Paused' | 'Stopped'>('Paused');
-  const [position, setPosition] = useState(14);
+  const [position, setPosition] = useState(12);
 
   const currentTrack = DEMO_TRACKS[trackIndex] ?? DEMO_TRACKS[0];
 
@@ -49,6 +49,12 @@ export function useWindowsMedia() {
     setPosition(0);
   }, [position]);
 
+  const selectTrack = useCallback((index: number) => {
+    const safeIdx = ((index % DEMO_TRACKS.length) + DEMO_TRACKS.length) % DEMO_TRACKS.length;
+    setTrackIndex(safeIdx);
+    setPosition(0);
+  }, []);
+
   const seekTo = useCallback(
     (seconds: number) => {
       const clamped = Math.max(0, Math.min(currentTrack.duration, seconds));
@@ -62,15 +68,19 @@ export function useWindowsMedia() {
     artist: currentTrack.artist,
     sourceApp: currentTrack.sourceApp,
     albumArt: currentTrack.albumArt,
+    auroraFrom: currentTrack.auroraFrom,
+    auroraTo: currentTrack.auroraTo,
     hasActiveSession: true,
     status,
     position,
     duration: currentTrack.duration,
     trackIndex,
+    tracksCount: DEMO_TRACKS.length,
     togglePlay,
     setPlaying,
     nextTrack,
     prevTrack,
+    selectTrack,
     seekTo,
   };
 }

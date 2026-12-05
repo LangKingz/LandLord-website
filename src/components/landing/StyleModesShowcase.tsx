@@ -5,69 +5,53 @@ import { useNotchSimulator } from '@/context/NotchSimulatorContext';
 
 export function StyleModesShowcase() {
   const {
-    theme: { settings, computed, setLayoutMode, setAutoHideOnBrowse },
-    isFocusMode,
-    setIsFocusMode,
+    theme: { settings, computed, setLayoutMode, setStandbyMode },
     setIsPinned,
     setIsHovered,
-    setIsSettingsOpen,
-    toggleSettingsSimulator,
+    openSimulatorTab,
   } = useNotchSimulator();
 
-  const applyMode = (
-    mode: 'attached' | 'floating' | 'focus' | 'stealth'
+  const applyPresetCard = (
+    card: 'attached' | 'floating' | 'telemetry' | 'chibi'
   ) => {
     setIsPinned(false);
     setIsHovered(false);
-    setIsSettingsOpen(false);
 
-    if (mode === 'attached') {
-      setAutoHideOnBrowse(false);
-      setIsFocusMode(false);
+    if (card === 'attached') {
       setLayoutMode('attached');
-    } else if (mode === 'floating') {
-      setAutoHideOnBrowse(false);
-      setIsFocusMode(false);
+    } else if (card === 'floating') {
       setLayoutMode('floating');
-    } else if (mode === 'focus') {
-      setAutoHideOnBrowse(false);
-      setIsFocusMode(true);
+    } else if (card === 'telemetry') {
+      setStandbyMode('telemetry');
     } else {
-      setIsFocusMode(false);
-      setAutoHideOnBrowse(true);
+      setStandbyMode('chibi');
     }
   };
 
   const modes = [
     {
       id: 'attached' as const,
-      title: 'Attached + Satellites',
-      desc: 'Menyatu di tepi atas layar dengan lekukan SVG cubic-bezier & satellite pills.',
-      active:
-        settings.layoutMode === 'attached' &&
-        !isFocusMode &&
-        !settings.autoHideOnBrowse,
+      title: 'Attached Notch Mode',
+      desc: 'Menempel rata di top: 0 dengan Pure Matte Black #050507, kurva bahu SVG cekung, dan satelit ikut menempel.',
+      active: settings.layoutMode === 'attached',
     },
     {
       id: 'floating' as const,
-      title: 'Floating Island',
-      desc: 'Mengambang 10px di bawah bezel atas dengan sudut membulat lembut.',
-      active:
-        settings.layoutMode === 'floating' &&
-        !isFocusMode &&
-        !settings.autoHideOnBrowse,
+      title: 'Floating Dynamic Island',
+      desc: 'Melayang di top: 12px berbentuk kapsul bulat penuh dengan satelit melayang dan transisi spring mulus.',
+      active: settings.layoutMode === 'floating',
     },
     {
-      id: 'focus' as const,
-      title: 'Slim Focus (96×22px)',
-      desc: 'Menyusut menjadi kapsul mikro dan meredam banner notifikasi saat fokus.',
-      active: isFocusMode && !settings.autoHideOnBrowse,
+      id: 'telemetry' as const,
+      title: 'Standby: Telemetry Ring',
+      desc: 'Cincin baterai hijau melingkar di kiri, jam digital HH:mm putih di tengah, dan 5 batang equalizer di kanan.',
+      active: settings.standbyMode === 'telemetry',
     },
     {
-      id: 'stealth' as const,
-      title: 'Stealth Peek (8px)',
-      desc: 'Otomatis menipis saat browsing agar tampilan web atau dokumen Anda penuh.',
-      active: settings.autoHideOnBrowse,
+      id: 'chibi' as const,
+      title: 'Standby: Chibi Companion',
+      desc: 'Siluet naga chibi dengan eye-tracking kursor, headset musik, serta Easter Egg rahasia pada klik ke-4.',
+      active: settings.standbyMode === 'chibi',
     },
   ];
 
@@ -83,19 +67,19 @@ export function StyleModesShowcase() {
               className="text-[11px] font-medium uppercase tracking-[0.14em] mb-2"
               style={{ color: computed.accent }}
             >
-              Geometri & Kustomisasi
+              Mode Bentuk & Standby v1.1.0
             </p>
             <h2 className="text-[24px] sm:text-[30px] font-semibold tracking-tight text-zinc-100">
-              Klik salah satu bentuk untuk langsung melihatnya di notch atas.
+              Klik gaya di bawah untuk langsung melihat transformasinya di atas.
             </h2>
           </div>
 
           <button
             type="button"
-            onClick={toggleSettingsSimulator}
+            onClick={() => openSimulatorTab('settings')}
             className="self-start sm:self-auto px-4 py-2 rounded-full border border-white/[0.1] bg-white/[0.03] text-[12px] font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white transition-all cursor-pointer"
           >
-            Atur Satelit, Warna & Kota
+            Buka Customizer Simulator
           </button>
         </div>
 
@@ -104,7 +88,7 @@ export function StyleModesShowcase() {
             <button
               key={item.id}
               type="button"
-              onClick={() => applyMode(item.id)}
+              onClick={() => applyPresetCard(item.id)}
               className={`text-left rounded-2xl border p-4 transition-all cursor-pointer ${
                 item.active
                   ? 'bg-white/[0.06] border-white/25'
@@ -114,54 +98,66 @@ export function StyleModesShowcase() {
                 item.active
                   ? {
                       borderColor: computed.accent,
-                      boxShadow: settings.glowMode
-                        ? `0 0 24px -10px ${computed.accent}55`
+                      boxShadow: computed.ambientAura
+                        ? `0 0 26px -12px ${computed.accent}66`
                         : undefined,
                     }
                   : undefined
               }
             >
               {/* Minimal Bezel Thumbnail */}
-              <div className="w-full h-11 rounded-xl bg-black/50 border border-white/[0.07] flex justify-center items-start gap-1.5 mb-3.5 overflow-hidden">
+              <div className="w-full h-11 rounded-xl bg-[#050507] border border-white/[0.08] flex justify-center items-start gap-1.5 mb-3.5 overflow-hidden">
                 {item.id === 'attached' && (
                   <>
-                    <span className="w-5 h-2.5 rounded-full bg-white/15 mt-0.5" />
+                    <span className="w-5 h-3 rounded-b-md bg-white/15" />
                     <span
-                      className="w-14 h-4 rounded-b-md"
+                      className="w-16 h-4 rounded-b-lg"
                       style={{
                         backgroundColor: item.active ? computed.accent : '#27272A',
                       }}
                     />
-                    <span className="w-5 h-2.5 rounded-full bg-white/15 mt-0.5" />
+                    <span className="w-5 h-3 rounded-b-md bg-white/15" />
                   </>
                 )}
                 {item.id === 'floating' && (
                   <>
-                    <span className="w-4 h-2.5 rounded-full bg-white/15 mt-2.5" />
+                    <span className="w-5 h-3 rounded-full bg-white/15 mt-2.5" />
                     <span
-                      className="w-14 h-3.5 rounded-full mt-2"
+                      className="w-16 h-3.5 rounded-full mt-2"
                       style={{
                         backgroundColor: item.active ? computed.accent : '#27272A',
                       }}
                     />
-                    <span className="w-4 h-2.5 rounded-full bg-white/15 mt-2.5" />
+                    <span className="w-5 h-3 rounded-full bg-white/15 mt-2.5" />
                   </>
                 )}
-                {item.id === 'focus' && (
-                  <span
-                    className="w-9 h-2.5 rounded-b-full"
-                    style={{
-                      backgroundColor: item.active ? computed.accent : '#27272A',
-                    }}
-                  />
+                {item.id === 'telemetry' && (
+                  <div className="mt-2.5 px-2.5 py-1 rounded-full bg-white/[0.07] border border-white/10 flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full border-2 border-emerald-400" />
+                    <span className="text-[9px] font-semibold text-white tabular-nums">
+                      22:10
+                    </span>
+                    <span className="flex items-end gap-[1.5px] h-2">
+                      <span className="w-[1.5px] h-1 bg-white/60 rounded-full" />
+                      <span className="w-[1.5px] h-2 bg-white/80 rounded-full" />
+                      <span className="w-[1.5px] h-1.5 bg-white/60 rounded-full" />
+                    </span>
+                  </div>
                 )}
-                {item.id === 'stealth' && (
-                  <span
-                    className="w-12 h-1 rounded-b-full"
-                    style={{
-                      backgroundColor: item.active ? computed.accent : '#52525B',
-                    }}
-                  />
+                {item.id === 'chibi' && (
+                  <div className="mt-2.5 px-2.5 py-1 rounded-full bg-white/[0.07] border border-white/10 flex items-center gap-2">
+                    <span className="inline-flex items-center gap-[3px]">
+                      <span className="w-1 h-1.5 rounded-full bg-white" />
+                      <span className="w-1 h-1.5 rounded-full bg-white" />
+                    </span>
+                    <span className="text-[9px] font-semibold text-white tabular-nums">
+                      22:10
+                    </span>
+                    <span
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{ backgroundColor: computed.accent }}
+                    />
+                  </div>
                 )}
               </div>
 

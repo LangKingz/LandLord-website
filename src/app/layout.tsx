@@ -15,9 +15,9 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Landlord — Smart Interactive Notch untuk Windows',
+  title: 'Landlord v1.1.0 — Smart Interactive Notch & Dynamic Island untuk Windows',
   description:
-    'Aplikasi desktop Windows ultra-minimalis dengan Split Satellite Pills, kontrol media album art glassmorphism & lirik sinkron, notifikasi Windows, pipet warna layar, jadwal sholat, Pomodoro, dan telemetri sistem.',
+    'Aplikasi desktop Windows ultra-minimalis dengan mode Attached Notch & Floating Dynamic Island, Adaptive Satellites, Chibi Dragon Companion, Android Quick Settings, Split Lyrics aurora, Quick Translate, dan QR Drop lokal.',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

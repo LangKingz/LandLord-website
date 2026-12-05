@@ -4,23 +4,20 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowUp,
-  BatteryCharging,
   Bell,
-  CalendarDays,
-  Compass,
-  Cpu,
   Download,
-  EyeOff,
-  Moon,
-  Music,
+  Languages,
+  LayoutGrid,
+  Music2,
+  PanelTop,
   Pause,
   Pin,
   Play,
   SlidersHorizontal,
-  Timer,
-  Volume2,
-  Wifi,
+  Sparkles,
+  SquareRoundCorner,
 } from 'lucide-react';
+import { DragonBotAvatar } from '@/components/notch/DragonBotAvatar';
 import { useNotchSimulator } from '@/context/NotchSimulatorContext';
 import type { SectionTabId } from '@/types/landlord';
 
@@ -29,68 +26,39 @@ const QUICK_TABS: Array<{
   label: string;
   Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }> = [
-  { id: 'media', label: 'Media', Icon: Music },
-  { id: 'calendar', label: 'Kalender', Icon: CalendarDays },
-  { id: 'focus', label: 'Pomodoro', Icon: Timer },
-  { id: 'system', label: 'System', Icon: Cpu },
+  { id: 'quick', label: 'Quick Settings', Icon: LayoutGrid },
+  { id: 'media', label: 'Split Lyrics', Icon: Music2 },
+  { id: 'utilities', label: 'Translate & QR', Icon: Languages },
+  { id: 'settings', label: 'Mini Settings', Icon: SlidersHorizontal },
 ];
 
 export function HeroSection() {
   const {
-    idleSeconds,
-    simulateIdlePhase,
-    theme: { settings, computed, setAutoHideOnBrowse },
+    cursor,
+    theme: {
+      settings,
+      computed,
+      setLayoutMode,
+      setStandbyMode,
+      setAmbientAura,
+    },
     media,
-    sysVolume,
-    telemetryState,
-    prayerSchedule,
+    release,
     activeTab,
     isHovered,
     isPinned,
     setIsPinned,
     setIsHovered,
-    isFocusMode,
-    setIsFocusMode,
-    isSettingsOpen,
-    setIsSettingsOpen,
+    easterEgg,
+    easterEggClicks,
+    registerMascotClick,
     openSimulatorTab,
-    toggleSettingsSimulator,
-    toggleStealthSimulator,
-    toggleFocusSimulator,
     triggerWindowsNotifPreview,
   } = useNotchSimulator();
 
-  const isExpanded = isHovered || isPinned || isSettingsOpen;
+  const isExpanded = isHovered || isPinned;
   const isPlaying = media.status === 'Playing';
-  const effectiveMuted = sysVolume.isMuted || sysVolume.level === 0;
-
-  let avatarStateLabel = 'Mengikuti Kursor';
-  if (effectiveMuted) {
-    avatarStateLabel = 'Mute (- -)';
-  } else if (isPlaying) {
-    avatarStateLabel = 'Musik Aktif (^ ^)';
-  } else if (!isExpanded && idleSeconds >= 60) {
-    avatarStateLabel = 'Tertidur (z)';
-  } else if (!isExpanded && idleSeconds >= 30) {
-    avatarStateLabel = 'Mengantuk';
-  } else if (!isExpanded && idleSeconds >= 10) {
-    avatarStateLabel = 'Santai';
-  }
-
-  const modeLabel = settings.autoHideOnBrowse
-    ? 'Stealth Peek'
-    : isFocusMode
-      ? 'Slim Focus'
-      : settings.layoutMode === 'floating'
-        ? 'Floating'
-        : 'Attached';
-
-  const activeSatelliteCount = [
-    settings.satellites.audio && isPlaying,
-    settings.satellites.battery,
-    settings.satellites.wifi,
-    settings.satellites.reminder,
-  ].filter(Boolean).length;
+  const isFloating = settings.layoutMode === 'floating';
 
   return (
     <section
@@ -101,27 +69,78 @@ export function HeroSection() {
       <motion.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: 'easeOut' }}
-        className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/[0.08] bg-white/[0.025] text-[11px] text-zinc-400 mb-8"
+        transition={{ duration: 0.4, ease: 'easeOut' }}
+        className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/[0.08] bg-white/[0.025] text-[11px] text-zinc-400 mb-4"
       >
         <ArrowUp
           className="w-3 h-3 animate-bounce"
           style={{ color: computed.accent }}
         />
         <span>
-          Arahkan kursor ke notch & satellite pills di atas — atau uji lewat
-          kontrol simulator
+          Hover atau klik notch & satelit adaptif di tepi atas layar
         </span>
+      </motion.div>
+
+      {/* Instant Dual-Shape Mode Switcher right beneath simulator */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, delay: 0.04, ease: 'easeOut' }}
+        className="inline-flex items-center gap-1 p-1 rounded-full border border-white/[0.1] bg-[#050507]/90 backdrop-blur-xl shadow-lg mb-7"
+        role="group"
+        aria-label="Pilih gaya bentuk simulator"
+      >
+        <button
+          type="button"
+          onClick={() => setLayoutMode('attached')}
+          className={`relative px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-medium transition-colors cursor-pointer ${
+            !isFloating ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          {!isFloating && (
+            <motion.span
+              layoutId="hero-shape-mode-pill"
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className="absolute inset-0 rounded-full bg-white/[0.11] border border-white/[0.14]"
+              style={{
+                boxShadow: `0 0 14px -4px ${computed.accent}66`,
+              }}
+            />
+          )}
+          <PanelTop className="relative z-10 w-3.5 h-3.5" />
+          <span className="relative z-10">Attached Notch</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setLayoutMode('floating')}
+          className={`relative px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-medium transition-colors cursor-pointer ${
+            isFloating ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          {isFloating && (
+            <motion.span
+              layoutId="hero-shape-mode-pill"
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className="absolute inset-0 rounded-full bg-white/[0.11] border border-white/[0.14]"
+              style={{
+                boxShadow: `0 0 14px -4px ${computed.accent}66`,
+              }}
+            />
+          )}
+          <SquareRoundCorner className="relative z-10 w-3.5 h-3.5" />
+          <span className="relative z-10">Floating Dynamic Island</span>
+        </button>
       </motion.div>
 
       {/* Main Minimalist Headline */}
       <motion.h1
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.05, ease: 'easeOut' }}
+        transition={{ duration: 0.5, delay: 0.06, ease: 'easeOut' }}
         className="max-w-2xl text-[34px] sm:text-[52px] font-semibold tracking-[-0.03em] leading-[1.08] text-transparent bg-clip-text bg-gradient-to-b from-white via-zinc-100 to-zinc-400"
       >
-        Ruang kecil yang tenang di tepi atas Windows.
+        Notch & Dynamic Island adaptif untuk desktop Windows.
       </motion.h1>
 
       <motion.p
@@ -130,9 +149,9 @@ export function HeroSection() {
         transition={{ duration: 0.5, delay: 0.12, ease: 'easeOut' }}
         className="mt-5 max-w-xl text-[14.5px] sm:text-[16px] leading-relaxed text-zinc-400 font-normal"
       >
-        Landlord menyatukan kontrol media dengan glassmorphism album art,
-        satellite pills modular, notifikasi Windows, pipet warna layar, jadwal
-        sholat, Pomodoro, dan telemetri sistem dalam satu notch adaptif.
+        Landlord {release.version} hadir dengan mode Attached Notch & Floating
+        Dynamic Island, satelit adaptif, maskot Chibi Dragon interaktif, Android
+        Quick Settings, Split Lyrics aurora, Quick Translate, dan QR Drop lokal.
       </motion.p>
 
       {/* Primary & Secondary CTAs */}
@@ -143,11 +162,13 @@ export function HeroSection() {
         className="mt-8 flex flex-wrap items-center justify-center gap-3"
       >
         <a
-          href="#download"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-zinc-950 text-[13px] font-semibold hover:bg-zinc-200 transition-colors"
+          href={release.downloadUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-zinc-950 text-[13px] font-semibold hover:bg-zinc-200 transition-colors shadow-[0_12px_32px_-12px_rgba(255,255,255,0.45)]"
         >
           <Download strokeWidth={2} className="w-3.5 h-3.5" />
-          Unduh untuk Windows
+          Download Landlord {release.version} for Windows
         </a>
 
         <button
@@ -156,10 +177,6 @@ export function HeroSection() {
             const next = !isPinned;
             setIsPinned(next);
             setIsHovered(next);
-            if (next) {
-              setIsFocusMode(false);
-              setAutoHideOnBrowse(false);
-            }
           }}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/[0.12] bg-white/[0.03] text-zinc-200 text-[13px] font-medium hover:bg-white/[0.07] hover:border-white/[0.2] transition-all cursor-pointer"
         >
@@ -172,59 +189,112 @@ export function HeroSection() {
         </button>
       </motion.div>
 
-      {/* Interactive Simulator Control Deck */}
+      {/* Interactive Simulator Control Deck v1.1.0 */}
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, delay: 0.24, ease: 'easeOut' }}
-        className="mt-12 w-full max-w-2xl rounded-2xl border border-white/[0.08] bg-zinc-950/70 backdrop-blur-md p-4 sm:p-5 text-left shadow-[0_24px_80px_-24px_rgba(0,0,0,0.8)]"
+        className="mt-11 w-full max-w-2xl rounded-2xl border border-white/[0.08] bg-[#050507]/85 backdrop-blur-md p-4 sm:p-5 text-left shadow-[0_24px_80px_-24px_rgba(0,0,0,0.85)]"
       >
-        {/* Status Bar */}
+        {/* Deck Status Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-3.5 border-b border-white/[0.07]">
           <div className="flex items-center gap-2">
             <span
               className="w-2 h-2 rounded-full"
               style={{
                 backgroundColor: computed.accent,
-                boxShadow: settings.glowMode
+                boxShadow: computed.ambientAura
                   ? `0 0 10px ${computed.accent}`
                   : undefined,
               }}
             />
-            <span className="text-[11.5px] font-medium text-zinc-200">
-              Live Interactive Simulator
+            <span className="text-[11.5px] font-semibold text-zinc-100">
+              Interactive Simulator Controls · {release.version}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-zinc-400">
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-400">
             <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.06]">
-              Maskot: <strong className="font-medium text-zinc-200">{avatarStateLabel}</strong>
-            </span>
-            <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.06]">
-              Satelit:{' '}
+              Bentuk:{' '}
               <strong className="font-medium text-zinc-200">
-                {Math.min(settings.maxSatellites, activeSatelliteCount)}/{settings.maxSatellites}
+                {isFloating ? 'Dynamic Island' : 'Attached Notch'}
               </strong>
             </span>
             <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.06]">
-              Mode: <strong className="font-medium text-zinc-200">{modeLabel}</strong>
+              Standby:{' '}
+              <strong className="font-medium text-zinc-200">
+                {settings.standbyMode === 'telemetry'
+                  ? 'Telemetry Ring'
+                  : 'Chibi Companion'}
+              </strong>
             </span>
           </div>
         </div>
 
-        {/* Row 1: Direct Mode & Live Event Triggers */}
-        <div className="flex flex-wrap items-center gap-1.5 mb-3">
+        {/* Controls Grid: Standby Mode + Ambient Aura + Music + Notif */}
+        <div className="flex flex-wrap items-center gap-2 mb-3.5">
+          {/* Standby Mode Switcher */}
+          <div className="inline-flex items-center p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => setStandbyMode('telemetry')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                settings.standbyMode === 'telemetry'
+                  ? 'bg-white/[0.11] text-white'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              Mode A · Telemetry Ring
+            </button>
+            <button
+              type="button"
+              onClick={() => setStandbyMode('chibi')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                settings.standbyMode === 'chibi'
+                  ? 'bg-white/[0.11] text-white'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              Mode B · Chibi Dragon
+            </button>
+          </div>
+
+          {/* Ambient Aura Toggle */}
+          <button
+            type="button"
+            onClick={() => setAmbientAura(!settings.ambientAura)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-medium transition-all cursor-pointer ${
+              settings.ambientAura
+                ? 'bg-white/[0.09] text-white'
+                : 'border-white/[0.08] bg-white/[0.025] text-zinc-400 hover:bg-white/[0.06]'
+            }`}
+            style={
+              settings.ambientAura
+                ? { borderColor: `${computed.accent}80` }
+                : undefined
+            }
+          >
+            <Sparkles
+              className="w-3 h-3"
+              style={{
+                color: settings.ambientAura ? computed.accent : undefined,
+              }}
+            />
+            Ambient Aura: {settings.ambientAura ? 'On' : 'Off'}
+          </button>
+
+          {/* Music Playback Toggle */}
           <button
             type="button"
             onClick={media.togglePlay}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-medium transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-medium transition-all cursor-pointer ${
               isPlaying
-                ? 'border-white/20 bg-white/[0.09] text-white'
+                ? 'bg-white/[0.09] text-white'
                 : 'border-white/[0.08] bg-white/[0.025] text-zinc-300 hover:bg-white/[0.06]'
             }`}
             style={
               isPlaying
-                ? { borderColor: `${computed.accent}88` }
+                ? { borderColor: `${computed.accent}80` }
                 : undefined
             }
           >
@@ -233,150 +303,84 @@ export function HeroSection() {
             ) : (
               <Play className="w-3 h-3" style={{ color: computed.accent }} />
             )}
-            {isPlaying ? 'Jeda Musik' : 'Putar Musik + Lirik'}
+            {isPlaying ? 'Jeda Musik' : 'Putar Musik + Headset'}
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsPinned(false);
-              setIsHovered(false);
-              setIsSettingsOpen(false);
-              sysVolume.previewVolumeHud();
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.025] text-[11.5px] font-medium text-zinc-300 hover:bg-white/[0.06] transition-all cursor-pointer"
-          >
-            <Volume2 className="w-3 h-3 text-zinc-400" />
-            Volume HUD
-          </button>
-
+          {/* Windows Toast Preview */}
           <button
             type="button"
             onClick={triggerWindowsNotifPreview}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.025] text-[11.5px] font-medium text-zinc-300 hover:bg-white/[0.06] transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.025] text-[11px] font-medium text-zinc-300 hover:bg-white/[0.06] transition-all cursor-pointer"
           >
             <Bell className="w-3 h-3 text-zinc-400" />
-            Notif Windows
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setIsPinned(false);
-              setIsHovered(false);
-              setIsSettingsOpen(false);
-              telemetryState.triggerWifiReconnect('Studio_5G');
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.025] text-[11.5px] font-medium text-zinc-300 hover:bg-white/[0.06] transition-all cursor-pointer"
-          >
-            <Wifi className="w-3 h-3 text-emerald-400" />
-            Wi-Fi Toast
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setIsPinned(false);
-              setIsHovered(false);
-              setIsSettingsOpen(false);
-              setIsFocusMode(false);
-              telemetryState.toggleCharging();
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-medium transition-all cursor-pointer ${
-              telemetryState.telemetry.isCharging
-                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                : 'border-white/[0.08] bg-white/[0.025] text-zinc-300 hover:bg-white/[0.06]'
-            }`}
-          >
-            <BatteryCharging className="w-3 h-3 text-emerald-400" />
-            {telemetryState.telemetry.isCharging ? 'Lepas Charger' : 'Simulasi Charge'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setIsPinned(false);
-              setIsHovered(false);
-              setIsSettingsOpen(false);
-              setIsFocusMode(false);
-              prayerSchedule.triggerAdzanPreview();
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.025] text-[11.5px] font-medium text-zinc-300 hover:bg-white/[0.06] transition-all cursor-pointer"
-          >
-            <Compass className="w-3 h-3 text-zinc-400" />
-            Toast Adzan
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleFocusSimulator}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-medium transition-all cursor-pointer ${
-              isFocusMode
-                ? 'border-white/20 bg-white/[0.09] text-white'
-                : 'border-white/[0.08] bg-white/[0.025] text-zinc-300 hover:bg-white/[0.06]'
-            }`}
-            style={
-              isFocusMode
-                ? { borderColor: `${computed.accent}88` }
-                : undefined
-            }
-          >
-            <Moon
-              className="w-3 h-3"
-              style={{ color: isFocusMode ? computed.accent : undefined }}
-            />
-            Focus Mode
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleStealthSimulator}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-medium transition-all cursor-pointer ${
-              settings.autoHideOnBrowse
-                ? 'border-white/20 bg-white/[0.09] text-white'
-                : 'border-white/[0.08] bg-white/[0.025] text-zinc-300 hover:bg-white/[0.06]'
-            }`}
-            style={
-              settings.autoHideOnBrowse
-                ? { borderColor: `${computed.accent}88` }
-                : undefined
-            }
-          >
-            <EyeOff
-              className="w-3 h-3"
-              style={{
-                color: settings.autoHideOnBrowse ? computed.accent : undefined,
-              }}
-            />
-            Stealth Peek
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleSettingsSimulator}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11.5px] font-medium transition-all cursor-pointer ${
-              isSettingsOpen
-                ? 'border-white/20 bg-white/[0.09] text-white'
-                : 'border-white/[0.08] bg-white/[0.025] text-zinc-300 hover:bg-white/[0.06]'
-            }`}
-            style={
-              isSettingsOpen
-                ? { borderColor: `${computed.accent}88` }
-                : undefined
-            }
-          >
-            <SlidersHorizontal
-              className="w-3 h-3"
-              style={{ color: isSettingsOpen ? computed.accent : undefined }}
-            />
-            Pengaturan
+            Notif Toast
           </button>
         </div>
 
-        {/* Row 2: Tab Jumpers + Avatar Mood Triggers */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-white/[0.06]">
+        {/* Interactive Chibi Dragon Playground Strip (Click 4x Easter Egg) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-2.5 mb-3.5">
+          <div className="flex items-center gap-3">
+            <div className="w-16 h-12 rounded-xl bg-[#050507] border border-white/[0.08] flex items-center justify-center shrink-0 overflow-visible">
+              <DragonBotAvatar
+                cursor={cursor}
+                isPlaying={isPlaying}
+                eyeColor={computed.eyeColor}
+                accentColor={computed.accent}
+                size="showcase"
+                easterEgg={easterEgg}
+                clickProgress={easterEggClicks}
+                onMascotClick={registerMascotClick}
+              />
+            </div>
+
+            <div className="min-w-0">
+              <p className="text-[11.5px] font-semibold text-zinc-100 flex items-center gap-2">
+                <span>Maskot Chibi Dragon</span>
+                {easterEgg !== 'none' && (
+                  <span
+                    className="text-[9.5px] px-1.5 py-0.5 rounded-full font-medium"
+                    style={{
+                      backgroundColor: `${computed.accent}22`,
+                      color: computed.accent,
+                    }}
+                  >
+                    {easterEgg === 'shades' ? 'Cool Shades!' : 'Api Aurora!'}
+                  </span>
+                )}
+              </p>
+              <p className="text-[10.5px] text-zinc-400 leading-snug mt-0.5">
+                Gerakkan kursor untuk eye-tracking, putar musik untuk headset
+                chibi, atau <strong className="text-zinc-200">klik maskot 4×</strong> untuk Easter Egg!
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+            {[1, 2, 3, 4].map((step) => (
+              <span
+                key={step}
+                className="w-2 h-2 rounded-full transition-all duration-200"
+                style={{
+                  backgroundColor:
+                    easterEgg !== 'none' || easterEggClicks >= step
+                      ? computed.accent
+                      : 'rgba(255,255,255,0.14)',
+                  boxShadow:
+                    easterEgg !== 'none' || easterEggClicks >= step
+                      ? `0 0 8px ${computed.accent}`
+                      : 'none',
+                }}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom Row: Jump directly to any of the 4 Expanded Floating Glass Dock Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-white/[0.06]">
+          <span className="text-[10.5px] text-zinc-500">
+            Buka Tab Expanded:
+          </span>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10.5px] text-zinc-500 mr-1">Buka Tab:</span>
             {QUICK_TABS.map(({ id, label, Icon }) => {
               const isCurrent = isExpanded && activeTab === id;
               return (
@@ -384,47 +388,20 @@ export function HeroSection() {
                   key={id}
                   type="button"
                   onClick={() => openSimulatorTab(id)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] transition-all cursor-pointer border ${
                     isCurrent
-                      ? 'bg-white/[0.1] text-white font-medium'
-                      : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'
+                      ? 'bg-white/[0.11] text-white font-medium border-white/20'
+                      : 'text-zinc-400 border-transparent hover:text-zinc-100 hover:bg-white/[0.05]'
                   }`}
                 >
-                  <Icon className="w-3 h-3" />
+                  <Icon
+                    className="w-3 h-3"
+                    strokeWidth={1.85}
+                  />
                   {label}
                 </button>
               );
             })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[10.5px] text-zinc-500 mr-1">
-              Uji Idle:
-            </span>
-            {(
-              [
-                { id: 'active', label: 'Aktif' },
-                { id: 'relaxed', label: 'Santai' },
-                { id: 'drowsy', label: 'Ngantuk' },
-                { id: 'sleep', label: 'Tidur' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => {
-                  setIsPinned(false);
-                  setIsHovered(false);
-                  setIsSettingsOpen(false);
-                  setIsFocusMode(false);
-                  media.setPlaying(false);
-                  simulateIdlePhase(opt.id);
-                }}
-                className="px-2 py-1 rounded-md text-[10.5px] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition-colors cursor-pointer"
-              >
-                {opt.label}
-              </button>
-            ))}
           </div>
         </div>
       </motion.div>

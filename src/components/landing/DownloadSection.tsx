@@ -10,11 +10,10 @@ import {
 import { useNotchSimulator } from '@/context/NotchSimulatorContext';
 import { DOWNLOAD_CONFIG } from '@/types/landlord';
 
-const GITHUB_RELEASES_URL = 'https://github.com/LangKingz/LandLord/releases';
-
 export function DownloadSection() {
   const {
     theme: { computed },
+    release,
   } = useNotchSimulator();
 
   return (
@@ -25,22 +24,22 @@ export function DownloadSection() {
       <div className="rounded-3xl border border-white/[0.09] bg-gradient-to-b from-white/[0.04] to-white/[0.015] p-7 sm:p-11 text-center">
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-white/[0.09] bg-white/[0.03] text-[11px] font-medium text-zinc-300 mb-5">
           <Sparkles className="w-3 h-3" style={{ color: computed.accent }} />
-          Rilis Resmi Windows · {DOWNLOAD_CONFIG.version}
+          Rilis Resmi Windows · {release.version}
         </span>
 
         <h2 className="text-[28px] sm:text-[38px] font-semibold tracking-tight text-white">
-          Siap merapikan desktop Windows Anda?
+          Siap membawa Landlord {release.version} ke desktop Anda?
         </h2>
         <p className="mt-3 max-w-lg mx-auto text-[14px] leading-relaxed text-zinc-400">
-          Lengkap dengan Split Satellite Pills, Notifikasi Windows di Notch,
-          Screen Eyedropper, Album Art Glassmorphism, serta Jadwal Sholat.
-          Ringan di memori dan bekerja 100% lokal.
+          Nikmati Attached Notch & Floating Dynamic Island, Adaptive Satellites,
+          Chibi Dragon Companion, Android Quick Settings, Split Lyrics aurora,
+          Quick Translate, dan QR Drop lokal — ringan dan 100% privat.
         </p>
 
-        {/* Direct GitHub Release Download CTA */}
+        {/* Direct GitHub Latest Release Download CTA */}
         <div className="mt-8 flex flex-col items-center gap-3.5">
           <a
-            href={DOWNLOAD_CONFIG.downloadUrl}
+            href={release.downloadUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2.5 px-7 py-3 rounded-full text-[13.5px] font-semibold text-slate-950 transition-transform hover:scale-[1.02] active:scale-[0.99]"
@@ -50,17 +49,16 @@ export function DownloadSection() {
             }}
           >
             <Download strokeWidth={2} className="w-4 h-4" />
-            Unduh {DOWNLOAD_CONFIG.appName} {DOWNLOAD_CONFIG.version} (
-            {DOWNLOAD_CONFIG.fileSize})
+            Download Landlord {release.version} for Windows
           </a>
 
           <a
-            href={GITHUB_RELEASES_URL}
+            href={release.releasePageUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-[12px] text-zinc-400 hover:text-zinc-100 transition-colors"
           >
-            <span>Lihat semua rilis & catatan versi di GitHub</span>
+            <span>Lihat catatan rilis terbaru di GitHub</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </a>
         </div>
@@ -74,9 +72,9 @@ export function DownloadSection() {
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-zinc-500">Ukuran Installer</p>
+            <p className="text-[11px] text-zinc-500">Versi Rilis</p>
             <p className="text-[12.5px] font-medium text-zinc-200 mt-0.5">
-              {DOWNLOAD_CONFIG.fileSize} (.exe)
+              {release.version} ({release.fileSizeLabel})
             </p>
           </div>
           <div>
@@ -87,9 +85,9 @@ export function DownloadSection() {
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-zinc-500">Pembaruan</p>
+            <p className="text-[11px] text-zinc-500">Sumber Rilis</p>
             <p className="text-[12.5px] font-medium text-zinc-200 mt-0.5">
-              Auto-Check Bawaan
+              GitHub Releases Auto-Sync
             </p>
           </div>
         </div>

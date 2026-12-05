@@ -3,23 +3,20 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import {
-  Bell,
-  CalendarDays,
-  Cpu,
   Eye,
+  Languages,
   LayoutGrid,
-  Music,
-  Pipette,
-  Timer,
+  Music2,
+  PanelTop,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useNotchSimulator } from '@/context/NotchSimulatorContext';
 
 export function FeaturesBento() {
   const {
-    theme: { computed },
+    theme: { computed, setLayoutMode, setStandbyMode },
     openSimulatorTab,
-    toggleSettingsSimulator,
-    triggerWindowsNotifPreview,
+    triggerEasterEggNow,
   } = useNotchSimulator();
 
   return (
@@ -32,20 +29,61 @@ export function FeaturesBento() {
           className="text-[11px] font-medium uppercase tracking-[0.14em] mb-2.5"
           style={{ color: computed.accent }}
         >
-          Ekosistem Desktop Lengkap
+          Ekosistem Landlord v1.1.0
         </p>
         <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-tight text-zinc-100 leading-tight">
-          Semua yang Anda butuhkan di desktop, tersembunyi rapi di tepi atas.
+          Satu kapsul adaptif dengan seluruh kontrol cepat, lirik, dan utilitas.
         </h2>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {/* Card 1: Maskot Landlord */}
+        {/* Card 1: Mode Bentuk Ganda + Satelit Adaptif */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.25 }}
           transition={{ duration: 0.4 }}
+          className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 flex flex-col justify-between gap-6 hover:border-white/[0.14] transition-colors"
+        >
+          <div className="space-y-2.5">
+            <div className="w-8 h-8 rounded-xl border border-white/[0.08] bg-white/[0.03] flex items-center justify-center">
+              <PanelTop
+                strokeWidth={1.75}
+                className="w-4 h-4"
+                style={{ color: computed.accent }}
+              />
+            </div>
+            <h3 className="text-[15.5px] font-semibold text-zinc-100">
+              Attached Notch & Dynamic Island
+            </h3>
+            <p className="text-[13px] leading-relaxed text-zinc-400">
+              Beralih instan antara Notch Pure Matte Black (#050507) berlekuk
+              SVG cekung dan kapsul Dynamic Island melayang. Satelit Wi-Fi Ping
+              & Prayer Countdown otomatis menyesuaikan bentuknya.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+            <span className="text-[11px] text-zinc-500">
+              Adaptive Multi-Pill Satellites
+            </span>
+            <button
+              type="button"
+              onClick={() => setLayoutMode('floating')}
+              className="text-[11px] font-medium hover:underline cursor-pointer"
+              style={{ color: computed.accent }}
+            >
+              Coba Island →
+            </button>
+          </div>
+        </motion.div>
+
+        {/* Card 2: Chibi Dragon Mascot */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.4, delay: 0.05 }}
           className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 flex flex-col justify-between gap-6 hover:border-white/[0.14] transition-colors"
         >
           <div className="space-y-2.5">
@@ -57,31 +95,39 @@ export function FeaturesBento() {
               />
             </div>
             <h3 className="text-[15.5px] font-semibold text-zinc-100">
-              Maskot Landlord Reaktif
+              Chibi Dragon Silhouette
             </h3>
             <p className="text-[13px] leading-relaxed text-zinc-400">
-              Mata mengikuti arah kursor dengan fisika pegas, berkedip alami,
-              gembira saat musik aktif (^ ^), mendatar saat mute (- -), hingga
-              tertidur pulas (◡ ◡ z) ketika desktop diam.
+              Maskot naga chibi hitam pekat dengan tanduk mungil, mata oval
+              putih bercahaya yang mengikuti kursor, headset chibi saat musik
+              diputar, serta Easter Egg rahasia pada klik ke-4.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-1.5 pt-3 border-t border-white/[0.06] text-[10.5px] text-zinc-400">
-            <span className="px-2 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.06]">
-              Eye Tracking
+          <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+            <span className="text-[11px] text-zinc-500">
+              Eye Tracking · Klik 4×
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.06]">
-              Wake-Up Spring
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setStandbyMode('chibi');
+                triggerEasterEggNow();
+              }}
+              className="text-[11px] font-medium hover:underline cursor-pointer"
+              style={{ color: computed.accent }}
+            >
+              Picu Easter Egg →
+            </button>
           </div>
         </motion.div>
 
-        {/* Card 2: Split Satellite Pills */}
+        {/* Card 3: Android Quick Settings & Media Bento */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.4, delay: 0.05 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
           className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 flex flex-col justify-between gap-6 hover:border-white/[0.14] transition-colors"
         >
           <div className="space-y-2.5">
@@ -93,72 +139,31 @@ export function FeaturesBento() {
               />
             </div>
             <h3 className="text-[15.5px] font-semibold text-zinc-100">
-              Split Satellite Pills (1–3 Slot)
+              Android Quick Settings Bento
             </h3>
             <p className="text-[13px] leading-relaxed text-zinc-400">
-              Kapsul satelit di sisi kiri & kanan notch untuk status Audio EQ,
-              persentase baterai & kilatan charging, ping Wi-Fi real-time, serta
-              hitung mundur pengingat aktif.
+              Kotak toggle cepat 2×2 gaya Android untuk Wi-Fi, Bluetooth, Focus
+              Mode, dan Screenshot yang menyala warna aksen saat aktif,
+              berdampingan rapi dengan Compact Media Card.
             </p>
           </div>
 
           <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
             <span className="text-[11px] text-zinc-500">
-              Audio · Baterai · Wi-Fi · Agenda
+              Tab 1 · Floating Glass Dock
             </span>
             <button
               type="button"
-              onClick={toggleSettingsSimulator}
+              onClick={() => openSimulatorTab('quick')}
               className="text-[11px] font-medium hover:underline cursor-pointer"
               style={{ color: computed.accent }}
             >
-              Atur Slot →
+              Buka Quick →
             </button>
           </div>
         </motion.div>
 
-        {/* Card 3: Media Glassmorphism & Synced Lyrics */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.4, delay: 0.1 }}
-          className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 flex flex-col justify-between gap-6 hover:border-white/[0.14] transition-colors"
-        >
-          <div className="space-y-2.5">
-            <div className="w-8 h-8 rounded-xl border border-white/[0.08] bg-white/[0.03] flex items-center justify-center">
-              <Music
-                strokeWidth={1.75}
-                className="w-4 h-4"
-                style={{ color: computed.accent }}
-              />
-            </div>
-            <h3 className="text-[15.5px] font-semibold text-zinc-100">
-              Album Art Glassmorphism & Lirik
-            </h3>
-            <p className="text-[13px] leading-relaxed text-zinc-400">
-              Latar buram adaptif dari sampul album lagu yang sedang diputar,
-              lirik tersinkron 3-baris plus Mini Lyrics di mode standby, dan
-              Volume HUD instan via scroll wheel.
-            </p>
-          </div>
-
-          <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
-            <span className="text-[11px] text-zinc-500">
-              Spotify · YouTube · Apple Music
-            </span>
-            <button
-              type="button"
-              onClick={() => openSimulatorTab('media')}
-              className="text-[11px] font-medium hover:underline cursor-pointer"
-              style={{ color: computed.accent }}
-            >
-              Buka Media →
-            </button>
-          </div>
-        </motion.div>
-
-        {/* Card 4: Notifikasi Windows & Eyedropper */}
+        {/* Card 4: Media Player & Split Lyrics */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -167,43 +172,39 @@ export function FeaturesBento() {
           className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 flex flex-col justify-between gap-6 hover:border-white/[0.14] transition-colors"
         >
           <div className="space-y-2.5">
-            <div className="w-8 h-8 rounded-xl border border-white/[0.08] bg-white/[0.03] flex items-center justify-center gap-0.5">
-              <Bell
+            <div className="w-8 h-8 rounded-xl border border-white/[0.08] bg-white/[0.03] flex items-center justify-center">
+              <Music2
                 strokeWidth={1.75}
-                className="w-3.5 h-3.5"
+                className="w-4 h-4"
                 style={{ color: computed.accent }}
-              />
-              <Pipette
-                strokeWidth={1.75}
-                className="w-3.5 h-3.5 text-zinc-400"
               />
             </div>
             <h3 className="text-[15.5px] font-semibold text-zinc-100">
-              Notifikasi Windows & Pipet Warna
+              Media Player & Split Lyrics
             </h3>
             <p className="text-[13px] leading-relaxed text-zinc-400">
-              Tampilkan notifikasi aplikasi Windows langsung di notch (otomatis
-              hening saat Focus Mode) serta pipet warna layar yang menyalin kode
-              #HEX ke clipboard dalam sekali klik.
+              Layout 2 kolom simetris berlatar hitam dengan gradasi aurora
+              lembut: kontrol pemutar musik di kiri dan lirik berjalan otomatis
+              dengan highlight putih terang di kanan.
             </p>
           </div>
 
           <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
             <span className="text-[11px] text-zinc-500">
-              Toast Banner · Copy HEX
+              Tab 2 · Auto-Scrolling Lyrics
             </span>
             <button
               type="button"
-              onClick={triggerWindowsNotifPreview}
+              onClick={() => openSimulatorTab('media')}
               className="text-[11px] font-medium hover:underline cursor-pointer"
               style={{ color: computed.accent }}
             >
-              Uji Notifikasi →
+              Lihat Lirik →
             </button>
           </div>
         </motion.div>
 
-        {/* Card 5: Kalender, To-Do & Jadwal Sholat */}
+        {/* Card 5: Quick Translate & QR Drop */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -213,38 +214,38 @@ export function FeaturesBento() {
         >
           <div className="space-y-2.5">
             <div className="w-8 h-8 rounded-xl border border-white/[0.08] bg-white/[0.03] flex items-center justify-center">
-              <CalendarDays
+              <Languages
                 strokeWidth={1.75}
                 className="w-4 h-4"
                 style={{ color: computed.accent }}
               />
             </div>
             <h3 className="text-[15.5px] font-semibold text-zinc-100">
-              Agenda, To-Do & Jadwal Sholat
+              Quick Translate & QR Drop
             </h3>
             <p className="text-[13px] leading-relaxed text-zinc-400">
-              Catat agenda harian dan lihat hitung mundurnya di satellite pill.
-              Aktifkan Jadwal Sholat otomatis berdasarkan kota dengan pengingat
-              waktu adzan langsung di kapsul.
+              Terjemahkan kalimat singkat secara instan langsung dari notch dan
+              bagikan file atau teks ke ponsel melalui pratinjau QR Code
+              transfer lokal berkecepatan tinggi.
             </p>
           </div>
 
           <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
             <span className="text-[11px] text-zinc-500">
-              5 Waktu · Pengingat Adzan
+              Tab 3 · Utilitas Instan
             </span>
             <button
               type="button"
-              onClick={() => openSimulatorTab('calendar')}
+              onClick={() => openSimulatorTab('utilities')}
               className="text-[11px] font-medium hover:underline cursor-pointer"
               style={{ color: computed.accent }}
             >
-              Lihat Kalender →
+              Coba Utilitas →
             </button>
           </div>
         </motion.div>
 
-        {/* Card 6: Pomodoro & System Telemetry */}
+        {/* Card 6: Ambient Aura & Live Customizer */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -253,38 +254,34 @@ export function FeaturesBento() {
           className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 flex flex-col justify-between gap-6 hover:border-white/[0.14] transition-colors"
         >
           <div className="space-y-2.5">
-            <div className="w-8 h-8 rounded-xl border border-white/[0.08] bg-white/[0.03] flex items-center justify-center gap-0.5">
-              <Timer
+            <div className="w-8 h-8 rounded-xl border border-white/[0.08] bg-white/[0.03] flex items-center justify-center">
+              <SlidersHorizontal
                 strokeWidth={1.75}
-                className="w-3.5 h-3.5"
+                className="w-4 h-4"
                 style={{ color: computed.accent }}
-              />
-              <Cpu
-                strokeWidth={1.75}
-                className="w-3.5 h-3.5 text-zinc-400"
               />
             </div>
             <h3 className="text-[15.5px] font-semibold text-zinc-100">
-              Pomodoro & Telemetri CPU/RAM
+              Ambient Aura & Customizer
             </h3>
             <p className="text-[13px] leading-relaxed text-zinc-400">
-              Timer fokus dengan transisi otomatis ke Slim Focus Mode (96×22px),
-              dilengkapi grafik sparkline CPU, RAM, suhu, dan trafik jaringan
-              secara real-time.
+              Ganti warna mata maskot, accent color, mode standby Telemetry Ring
+              atau Chibi Companion, serta pendaran radial Ambient Aura lembut
+              langsung dari Floating Glass Dock.
             </p>
           </div>
 
           <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
             <span className="text-[11px] text-zinc-500">
-              Slim Focus · Live Sparkline
+              Tab 4 · Personalisasi Live
             </span>
             <button
               type="button"
-              onClick={() => openSimulatorTab('system')}
+              onClick={() => openSimulatorTab('settings')}
               className="text-[11px] font-medium hover:underline cursor-pointer"
               style={{ color: computed.accent }}
             >
-              Buka Telemetri →
+              Kustomisasi →
             </button>
           </div>
         </motion.div>

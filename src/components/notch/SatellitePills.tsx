@@ -2,14 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import {
-  Battery,
-  BatteryCharging,
-  Bell,
-  Timer,
-  Wifi,
-  WifiOff,
-} from 'lucide-react';
+import { Compass, Wifi, WifiOff } from 'lucide-react';
 import type {
   SatelliteId,
   TelemetryData,
@@ -18,182 +11,193 @@ import type {
 
 interface SatellitePillProps {
   id: SatelliteId;
-  registerRef: (id: SatelliteId, el: HTMLElement | null) => void;
   background: string;
-  borderColor: string;
   accentColor: string;
-  isGlass: boolean;
-  isLightSurface: boolean;
   isFloating: boolean;
-  glowMode: boolean;
-  isMuted: boolean;
+  ambientAura: boolean;
   telemetry: TelemetryData;
-  chargingFlash: boolean;
   wifiConnectedToast: WifiConnectedToast | null;
-  reminderText: string;
-  isPomodoroRunning: boolean;
-  onTogglePlay: () => void;
-  onClickReminder: () => void;
+  prayerText: string;
+  onClickWifi?: () => void;
+  onClickPrayer?: () => void;
 }
 
-const MINI_EQ_BARS = [
-  { heights: ['30%', '92%', '44%', '82%', '30%'], duration: 0.72, delay: 0 },
-  { heights: ['42%', '70%', '100%', '48%', '42%'], duration: 0.86, delay: 0.1 },
-  { heights: ['28%', '84%', '36%', '95%', '28%'], duration: 0.68, delay: 0.16 },
-];
+const SATELLITE_SPRING = {
+  type: 'spring' as const,
+  stiffness: 360,
+  damping: 30,
+  mass: 0.85,
+};
+
+const MINI_EAR_SIZE = 8;
+const MINI_EAR_K = Number((MINI_EAR_SIZE * 0.55228).toFixed(2));
+const MINI_EAR_C1 = Number((MINI_EAR_SIZE - MINI_EAR_K).toFixed(2));
+const MINI_LEFT_EAR_FILL = `M 0 0 L ${MINI_EAR_SIZE} 0 L ${MINI_EAR_SIZE} ${MINI_EAR_SIZE} C ${MINI_EAR_SIZE} ${MINI_EAR_C1} ${MINI_EAR_K} 0 0 0 Z`;
+const MINI_LEFT_EAR_STROKE = `M 0 0.5 C ${MINI_EAR_K} 0.5 ${MINI_EAR_SIZE + 0.4} ${MINI_EAR_C1 + 0.4} ${MINI_EAR_SIZE + 0.4} ${MINI_EAR_SIZE + 0.2}`;
+const MINI_RIGHT_EAR_FILL = `M 0 0 L ${MINI_EAR_SIZE} 0 C ${MINI_EAR_C1} 0 0 ${MINI_EAR_C1} 0 ${MINI_EAR_SIZE} Z`;
+const MINI_RIGHT_EAR_STROKE = `M ${MINI_EAR_SIZE} 0.5 C ${MINI_EAR_C1} 0.5 -0.4 ${MINI_EAR_C1 + 0.4} -0.4 ${MINI_EAR_SIZE + 0.2}`;
 
 export const SatellitePill: React.FC<SatellitePillProps> = ({
   id,
-  registerRef,
   background,
-  borderColor,
   accentColor,
-  isGlass,
-  isLightSurface,
   isFloating,
-  glowMode,
-  isMuted,
+  ambientAura,
   telemetry,
-  chargingFlash,
   wifiConnectedToast,
-  reminderText,
-  isPomodoroRunning,
-  onTogglePlay,
-  onClickReminder,
+  prayerText,
+  onClickWifi,
+  onClickPrayer,
 }) => {
-  const textPrimary = isLightSurface ? 'text-slate-900' : 'text-white';
-  const textSecondary = isLightSurface ? 'text-slate-600' : 'text-zinc-300';
-
-  const isClickable = id === 'audio' || id === 'reminder';
-  const isChargingVisual = telemetry.isCharging || chargingFlash;
   const isWifiHighlighted = Boolean(wifiConnectedToast);
+  const topRadius = isFloating ? 16 : 0;
+  const bottomRadius = isFloating ? 16 : 14;
+  const marginTop = isFloating ? 12 : 0;
 
-  const activeBorder =
-    id === 'battery' && chargingFlash
-      ? 'rgba(52, 211, 153, 0.55)'
-      : id === 'wifi' && isWifiHighlighted
-        ? 'rgba(52, 211, 153, 0.55)'
-        : glowMode
-          ? `${accentColor}55`
-          : borderColor;
-
-  const shadow = glowMode
-    ? `0 6px 16px rgba(0,0,0,0.52), 0 0 8px -2px ${
-        (id === 'battery' && chargingFlash) || (id === 'wifi' && isWifiHighlighted)
-          ? '#34D39988'
-          : `${accentColor}66`
-      }`
-    : '0 6px 16px rgba(0,0,0,0.5)';
+  const hairline = isFloating
+    ? 'rgba(255, 255, 255, 0.10)'
+    : 'rgba(255, 255, 255, 0.08)';
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (id === 'audio') onTogglePlay();
-    else if (id === 'reminder') onClickReminder();
+    if (id === 'wifi') onClickWifi?.();
+    else if (id === 'prayer') onClickPrayer?.();
   };
 
   return (
     <motion.div
-      ref={(el) => registerRef(id, el)}
       layout
-      initial={{ opacity: 0, scale: 0.82, y: isFloating ? 0 : -4 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.82, y: isFloating ? 0 : -4 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-      onClick={isClickable ? handleClick : undefined}
-      role={isClickable ? 'button' : undefined}
-      tabIndex={isClickable ? 0 : undefined}
+      initial={{ opacity: 0, scale: 0.86, y: isFloating ? 4 : -6 }}
+      animate={{
+        opacity: 1,
+        scale: 1,
+        y: 0,
+        marginTop,
+        borderTopLeftRadius: topRadius,
+        borderTopRightRadius: topRadius,
+        borderBottomLeftRadius: bottomRadius,
+        borderBottomRightRadius: bottomRadius,
+      }}
+      exit={{ opacity: 0, scale: 0.84, y: isFloating ? 4 : -6 }}
+      transition={SATELLITE_SPRING}
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleClick(e as unknown as React.MouseEvent);
+        }
+      }}
       title={
-        id === 'audio'
-          ? 'Klik untuk Play/Pause media'
-          : id === 'battery'
-            ? `Baterai ${telemetry.batteryPercent}%${telemetry.isCharging ? ' (Mengisi)' : ''}`
-            : id === 'wifi'
-              ? `${telemetry.networkName} · ${telemetry.pingMs}ms`
-              : reminderText
+        id === 'wifi'
+          ? telemetry.wifiConnected
+            ? `${telemetry.networkName} · ${telemetry.pingMs}ms (Klik untuk buka Quick Settings)`
+            : 'Wi-Fi Offline (Klik untuk menyalakan)'
+          : `Jadwal Sholat: ${prayerText}`
       }
+      className="pointer-events-auto relative h-[32px] px-3 flex items-center gap-1.5 whitespace-nowrap select-none cursor-pointer overflow-visible group"
       style={{
         backgroundColor: background,
-        border: `1px solid ${activeBorder}`,
-        boxShadow: shadow,
+        boxShadow: isFloating
+          ? '0 10px 26px -6px rgba(0, 0, 0, 0.72)'
+          : '0 8px 20px -8px rgba(0, 0, 0, 0.65)',
       }}
-      className={`pointer-events-auto h-[28px] px-2.5 rounded-full flex items-center gap-1.5 whitespace-nowrap select-none ${
-        isGlass ? 'backdrop-blur-md' : ''
-      } ${isClickable ? 'cursor-pointer hover:brightness-110 transition-[filter]' : ''}`}
     >
-      {id === 'audio' && (
-        <div className="flex items-end gap-[2px] h-2.5" aria-label="Audio aktif">
-          {MINI_EQ_BARS.map((bar, idx) => (
-            <motion.span
-              key={idx}
-              className="w-[2px] rounded-full"
-              style={{
-                backgroundColor: isMuted ? '#EF4444' : accentColor,
-                boxShadow:
-                  glowMode && !isMuted ? `0 0 6px ${accentColor}` : 'none',
-              }}
-              animate={!isMuted ? { height: bar.heights } : { height: '24%' }}
-              transition={
-                !isMuted
-                  ? {
-                      duration: bar.duration,
-                      repeat: Infinity,
-                      ease: 'easeInOut',
-                      delay: bar.delay,
-                    }
-                  : { duration: 0.2 }
-              }
-            />
-          ))}
-        </div>
+      {/* Subtle radial aura behind satellite when Ambient Aura is active */}
+      {ambientAura && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-x-2 -bottom-2 top-1 -z-10 rounded-full opacity-55 transition-opacity duration-500"
+          style={{
+            background: `radial-gradient(ellipse 75% 65% at 50% 50%, ${accentColor}33 0%, transparent 75%)`,
+            filter: 'blur(10px)',
+          }}
+        />
       )}
 
-      {id === 'battery' && (
+      {/* Adaptive Edge Border: Floating full pill vs Attached top-flush with mini concave shoulder curves */}
+      {isFloating ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit]"
+          style={{ border: `1px solid ${hairline}` }}
+        />
+      ) : (
         <>
-          {isChargingVisual ? (
-            <BatteryCharging
-              strokeWidth={1.9}
-              className={`w-3.5 h-3.5 shrink-0 ${
-                chargingFlash ? 'text-emerald-400 animate-pulse' : 'text-emerald-400'
-              }`}
-            />
-          ) : (
-            <Battery
-              strokeWidth={1.75}
-              className="w-3.5 h-3.5 shrink-0"
-              style={{
-                color:
-                  telemetry.batteryPercent <= 20 ? '#F43F5E' : accentColor,
-              }}
-            />
-          )}
-          <span
-            className={`text-[10.5px] font-medium tabular-nums ${
-              chargingFlash ? 'text-emerald-400' : textPrimary
-            }`}
+          {/* Mini Left Concave SVG Ear */}
+          <svg
+            aria-hidden="true"
+            width={MINI_EAR_SIZE}
+            height={MINI_EAR_SIZE}
+            viewBox={`0 0 ${MINI_EAR_SIZE} ${MINI_EAR_SIZE}`}
+            className="pointer-events-none absolute top-0 overflow-visible"
+            style={{ left: -MINI_EAR_SIZE }}
           >
-            {telemetry.batteryPercent}%
-          </span>
+            <path d={MINI_LEFT_EAR_FILL} fill={background} />
+            <path
+              d={MINI_LEFT_EAR_STROKE}
+              fill="none"
+              stroke={hairline}
+              strokeWidth={1}
+            />
+          </svg>
+
+          {/* Mini Right Concave SVG Ear */}
+          <svg
+            aria-hidden="true"
+            width={MINI_EAR_SIZE}
+            height={MINI_EAR_SIZE}
+            viewBox={`0 0 ${MINI_EAR_SIZE} ${MINI_EAR_SIZE}`}
+            className="pointer-events-none absolute top-0 overflow-visible"
+            style={{ right: -MINI_EAR_SIZE }}
+          >
+            <path d={MINI_RIGHT_EAR_FILL} fill={background} />
+            <path
+              d={MINI_RIGHT_EAR_STROKE}
+              fill="none"
+              stroke={hairline}
+              strokeWidth={1}
+            />
+          </svg>
+
+          {/* Attached open-top subtle rim */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0"
+            style={{
+              top: MINI_EAR_SIZE,
+              borderLeft: `1px solid ${hairline}`,
+              borderRight: `1px solid ${hairline}`,
+              borderBottom: `1px solid ${hairline}`,
+              borderBottomLeftRadius: 'inherit',
+              borderBottomRightRadius: 'inherit',
+            }}
+          />
         </>
       )}
 
+      {/* Satellite Content */}
       {id === 'wifi' && (
-        <>
+        <div className="relative z-10 flex items-center gap-1.5">
           {telemetry.wifiConnected ? (
             <Wifi
-              strokeWidth={1.8}
-              className={`w-3 h-3 shrink-0 ${
+              strokeWidth={1.9}
+              className={`w-3 h-3 shrink-0 transition-colors ${
                 isWifiHighlighted ? 'text-emerald-400' : ''
               }`}
-              style={
-                !isWifiHighlighted ? { color: accentColor } : undefined
-              }
+              style={!isWifiHighlighted ? { color: accentColor } : undefined}
             />
           ) : (
-            <WifiOff strokeWidth={1.8} className="w-3 h-3 shrink-0 text-rose-400" />
+            <WifiOff strokeWidth={1.9} className="w-3 h-3 shrink-0 text-rose-400" />
           )}
           <span
-            className={`text-[10px] font-medium tabular-nums max-w-[74px] truncate ${
-              isWifiHighlighted ? 'text-emerald-400' : textSecondary
+            className={`text-[10.5px] font-medium tabular-nums max-w-[78px] truncate transition-colors ${
+              isWifiHighlighted
+                ? 'text-emerald-400'
+                : telemetry.wifiConnected
+                  ? 'text-zinc-200 group-hover:text-white'
+                  : 'text-rose-300'
             }`}
           >
             {wifiConnectedToast
@@ -202,30 +206,20 @@ export const SatellitePill: React.FC<SatellitePillProps> = ({
                 ? `${telemetry.pingMs}ms`
                 : 'Offline'}
           </span>
-        </>
+        </div>
       )}
 
-      {id === 'reminder' && (
-        <>
-          {isPomodoroRunning ? (
-            <Timer
-              strokeWidth={1.85}
-              className="w-3 h-3 shrink-0"
-              style={{ color: accentColor }}
-            />
-          ) : (
-            <Bell
-              strokeWidth={1.75}
-              className="w-3 h-3 shrink-0"
-              style={{ color: accentColor }}
-            />
-          )}
-          <span
-            className={`text-[10px] font-medium tabular-nums max-w-[76px] sm:max-w-[126px] truncate ${textPrimary}`}
-          >
-            {reminderText}
+      {id === 'prayer' && (
+        <div className="relative z-10 flex items-center gap-1.5">
+          <Compass
+            strokeWidth={1.85}
+            className="w-3 h-3 shrink-0"
+            style={{ color: accentColor }}
+          />
+          <span className="text-[10.5px] font-medium tabular-nums max-w-[92px] sm:max-w-[130px] truncate text-zinc-200 group-hover:text-white transition-colors">
+            {prayerText}
           </span>
-        </>
+        </div>
       )}
     </motion.div>
   );

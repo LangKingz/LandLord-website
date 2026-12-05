@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TelemetryData, WifiConnectedToast } from '@/types/landlord';
 
 const INITIAL_TELEMETRY: TelemetryData = {
-  batteryPercent: 86,
+  batteryPercent: 88,
   isCharging: false,
   networkName: 'Studio_5G',
   wifiConnected: true,
@@ -26,8 +26,8 @@ export function useTelemetry() {
         const delta = Math.round((Math.random() - 0.5) * 4);
         const nextPing = Math.max(9, Math.min(34, prev.pingMs + delta));
         const nextBattery = prev.isCharging
-          ? Math.min(100, prev.batteryPercent + (Math.random() > 0.72 ? 1 : 0))
-          : Math.max(15, prev.batteryPercent - (Math.random() > 0.88 ? 1 : 0));
+          ? Math.min(100, prev.batteryPercent + (Math.random() > 0.7 ? 1 : 0))
+          : Math.max(18, prev.batteryPercent - (Math.random() > 0.9 ? 1 : 0));
         return {
           ...prev,
           pingMs: nextPing,
@@ -62,6 +62,14 @@ export function useTelemetry() {
     });
   }, []);
 
+  const setWifiConnected = useCallback((connected: boolean) => {
+    setTelemetry((prev) => ({
+      ...prev,
+      wifiConnected: connected,
+      pingMs: connected ? 14 : 0,
+    }));
+  }, []);
+
   const triggerWifiReconnect = useCallback((ssid = 'Studio_5G') => {
     setTelemetry((prev) => ({
       ...prev,
@@ -81,6 +89,7 @@ export function useTelemetry() {
     chargingFlash,
     wifiConnectedToast,
     toggleCharging,
+    setWifiConnected,
     triggerWifiReconnect,
   };
 }

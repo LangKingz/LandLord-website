@@ -8,50 +8,24 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  DEMO_WINDOWS_NOTIFICATIONS,
-  LANDLORD_VERSION,
-} from '@/data/demoContent';
-import { useAgendaReminders } from '@/hooks/useAgendaReminders';
+import { DEMO_WINDOWS_NOTIFICATIONS } from '@/data/demoContent';
 import {
   type IdleSimulationTarget,
   useCursorTracking,
 } from '@/hooks/useCursorTracking';
-import { usePomodoroTimer } from '@/hooks/usePomodoroTimer';
+import { useLatestRelease } from '@/hooks/useLatestRelease';
 import { usePrayerSchedule } from '@/hooks/usePrayerSchedule';
 import { useSyncedLyrics } from '@/hooks/useSyncedLyrics';
-import { useSystemStats } from '@/hooks/useSystemStats';
-import { useSystemVolume } from '@/hooks/useSystemVolume';
 import { useTelemetry } from '@/hooks/useTelemetry';
 import { useThemeSettings } from '@/hooks/useThemeSettings';
-import { useWindowContext } from '@/hooks/useWindowContext';
 import { useWindowsMedia } from '@/hooks/useWindowsMedia';
 import type {
-  AppUpdateInfo,
+  EasterEggMode,
+  LatestReleaseInfo,
+  QuickTogglesState,
   SectionTabId,
-  TodoItem,
   WindowsNotificationPayload,
 } from '@/types/landlord';
-
-function readFirstPendingTodo(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem('landlord_todos_v1');
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return null;
-    const firstPending = parsed.find(
-      (t): t is TodoItem =>
-        Boolean(t) &&
-        typeof t.text === 'string' &&
-        !t.done &&
-        t.text.trim().length > 0
-    );
-    return firstPending ? firstPending.text.trim() : null;
-  } catch {
-    return null;
-  }
-}
 
 interface NotchSimulatorContextValue {
   cursor: ReturnType<typeof useCursorTracking>['cursor'];
@@ -59,48 +33,35 @@ interface NotchSimulatorContextValue {
   simulateIdlePhase: (target: IdleSimulationTarget) => void;
   theme: ReturnType<typeof useThemeSettings>;
   now: Date | null;
-  agenda: ReturnType<typeof useAgendaReminders>;
   prayerSchedule: ReturnType<typeof usePrayerSchedule>;
-  pomodoro: ReturnType<typeof usePomodoroTimer>;
   media: ReturnType<typeof useWindowsMedia>;
-  sysVolume: ReturnType<typeof useSystemVolume>;
-  sysStats: ReturnType<typeof useSystemStats>;
   telemetryState: ReturnType<typeof useTelemetry>;
-  windowContext: ReturnType<typeof useWindowContext>;
   lyrics: ReturnType<typeof useSyncedLyrics>;
+  release: LatestReleaseInfo;
+  appVersion: string;
   activeTab: SectionTabId;
   setActiveTab: React.Dispatch<React.SetStateAction<SectionTabId>>;
-  showLyrics: boolean;
-  setShowLyrics: React.Dispatch<React.SetStateAction<boolean>>;
   isHovered: boolean;
   setIsHovered: React.Dispatch<React.SetStateAction<boolean>>;
   isPinned: boolean;
   setIsPinned: React.Dispatch<React.SetStateAction<boolean>>;
-  isFocusMode: boolean;
-  setIsFocusMode: React.Dispatch<React.SetStateAction<boolean>>;
-  isSettingsOpen: boolean;
-  setIsSettingsOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  isTrayHidden: boolean;
-  setIsTrayHidden: React.Dispatch<React.SetStateAction<boolean>>;
-  topPendingTodo: string | null;
+  quickToggles: QuickTogglesState;
+  toggleWifiQuick: () => void;
+  toggleBluetoothQuick: () => void;
+  toggleFocusQuick: () => void;
+  screenshotFlash: boolean;
+  triggerScreenshotQuick: () => void;
+  easterEgg: EasterEggMode;
+  easterEggClicks: number;
+  registerMascotClick: () => void;
+  triggerEasterEggNow: (mode?: Exclude<EasterEggMode, 'none'>) => void;
   windowsNotifToast: WindowsNotificationPayload | null;
   setWindowsNotifToast: React.Dispatch<
     React.SetStateAction<WindowsNotificationPayload | null>
   >;
-  appVersion: string;
-  updateInfo: AppUpdateInfo | null;
-  isCheckingUpdate: boolean;
   statusToast: string | null;
   showToast: (msg: string) => void;
-  handleCheckForUpdates: () => Promise<void>;
-  handleOpenDownloadPage: (url: string) => void;
-  handleResetPosition: () => void;
-  handleQuitApp: () => void;
-  handleRestoreFromTray: () => void;
   openSimulatorTab: (tab: SectionTabId) => void;
-  toggleSettingsSimulator: () => void;
-  toggleStealthSimulator: () => void;
-  toggleFocusSimulator: () => void;
   triggerWindowsNotifPreview: () => void;
 }
 
@@ -116,38 +77,42 @@ export function NotchSimulatorProvider({
   const { cursor, idleSeconds, simulateIdlePhase } = useCursorTracking();
   const theme = useThemeSettings();
   const [now, setNow] = useState<Date | null>(null);
-  const agenda = useAgendaReminders(now);
   const prayerSchedule = usePrayerSchedule(
     theme.settings.prayerEnabled,
     theme.settings.prayerCity,
     now
   );
-  const pomodoro = usePomodoroTimer();
   const media = useWindowsMedia();
-  const sysVolume = useSystemVolume();
-  const sysStats = useSystemStats();
   const telemetryState = useTelemetry();
-  const windowContext = useWindowContext();
   const lyrics = useSyncedLyrics(media.title, media.artist, media.position);
+  const release = useLatestRelease();
 
-  const [activeTab, setActiveTab] = useState<SectionTabId>('media');
-  const [showLyrics, setShowLyrics] = useState(false);
+  const [activeTab, setActiveTab] = useState<SectionTabId>('quick');
   const [isHovered, setIsHovered] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
-  const [isFocusMode, setIsFocusMode] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isTrayHidden, setIsTrayHidden] = useState(false);
-  const [topPendingTodo, setTopPendingTodo] = useState<string | null>(null);
+
+  const [quickToggles, setQuickToggles] = useState<QuickTogglesState>({
+    wifi: true,
+    bluetooth: true,
+    focusMode: false,
+  });
+  const [screenshotFlash, setScreenshotFlash] = useState(false);
+
+  // Mascot 4-click Easter Egg state (shared across standby + expanded mascot!)
+  const [easterEgg, setEasterEgg] = useState<EasterEggMode>('none');
+  const [easterEggClicks, setEasterEggClicks] = useState(0);
+  const nextEggModeRef = useRef<Exclude<EasterEggMode, 'none'>>('shades');
+  const clickWindowTimerRef = useRef<number | null>(null);
+  const eggDurationTimerRef = useRef<number | null>(null);
+
   const [windowsNotifToast, setWindowsNotifToast] =
     useState<WindowsNotificationPayload | null>(null);
-  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
-  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [statusToast, setStatusToast] = useState<string | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
+  const screenshotTimerRef = useRef<number | null>(null);
   const windowsNotifTimerRef = useRef<number | null>(null);
   const notifIndexRef = useRef(0);
-  const hasAutoCheckedRef = useRef(false);
 
   const showToast = useCallback((msg: string) => {
     setStatusToast(msg);
@@ -161,149 +126,132 @@ export function NotchSimulatorProvider({
 
   useEffect(() => {
     const updateClock = () => setNow(new Date());
-    const initTimer = window.setTimeout(() => {
-      updateClock();
-      setTopPendingTodo(readFirstPendingTodo());
-    }, 0);
+    const initTimer = window.setTimeout(updateClock, 0);
     const interval = window.setInterval(updateClock, 1000);
-
-    const syncTodo = () => setTopPendingTodo(readFirstPendingTodo());
-    window.addEventListener('landlord-todos-updated', syncTodo);
-    window.addEventListener('storage', syncTodo);
 
     return () => {
       window.clearTimeout(initTimer);
       window.clearInterval(interval);
-      window.removeEventListener('landlord-todos-updated', syncTodo);
-      window.removeEventListener('storage', syncTodo);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (screenshotTimerRef.current) {
+        window.clearTimeout(screenshotTimerRef.current);
+      }
       if (windowsNotifTimerRef.current) {
         window.clearTimeout(windowsNotifTimerRef.current);
+      }
+      if (clickWindowTimerRef.current) {
+        window.clearTimeout(clickWindowTimerRef.current);
+      }
+      if (eggDurationTimerRef.current) {
+        window.clearTimeout(eggDurationTimerRef.current);
       }
     };
   }, []);
 
-  const handleCheckForUpdates = useCallback(async () => {
-    if (isCheckingUpdate) return;
-    setIsCheckingUpdate(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 650));
-    setUpdateInfo({
-      status: 'up-to-date',
-      latestVersion: LANDLORD_VERSION,
-      message: `Landlord v${LANDLORD_VERSION} sudah versi terbaru`,
+  const toggleWifiQuick = useCallback(() => {
+    setQuickToggles((prev) => {
+      const nextWifi = !prev.wifi;
+      telemetryState.setWifiConnected(nextWifi);
+      showToast(
+        nextWifi
+          ? `Wi-Fi aktif • ${telemetryState.telemetry.networkName}`
+          : 'Wi-Fi dinonaktifkan'
+      );
+      return { ...prev, wifi: nextWifi };
     });
-    setIsCheckingUpdate(false);
-  }, [isCheckingUpdate]);
+  }, [telemetryState, showToast]);
 
-  useEffect(() => {
-    if (!theme.settings.autoCheckUpdates || hasAutoCheckedRef.current) return;
-    hasAutoCheckedRef.current = true;
-    const t = window.setTimeout(() => {
-      setUpdateInfo({
-        status: 'up-to-date',
-        latestVersion: LANDLORD_VERSION,
-        message: `Landlord v${LANDLORD_VERSION} sudah versi terbaru`,
-      });
-    }, 1200);
-    return () => window.clearTimeout(t);
-  }, [theme.settings.autoCheckUpdates]);
+  const toggleBluetoothQuick = useCallback(() => {
+    setQuickToggles((prev) => {
+      const nextBt = !prev.bluetooth;
+      showToast(
+        nextBt ? 'Bluetooth aktif • AirPods Pro' : 'Bluetooth dinonaktifkan'
+      );
+      return { ...prev, bluetooth: nextBt };
+    });
+  }, [showToast]);
 
-  const handleOpenDownloadPage = useCallback((url: string) => {
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      window.open(url, '_blank', 'noopener,noreferrer');
-      return;
+  const toggleFocusQuick = useCallback(() => {
+    setQuickToggles((prev) => {
+      const nextFocus = !prev.focusMode;
+      if (nextFocus) {
+        setWindowsNotifToast(null);
+      }
+      showToast(
+        nextFocus
+          ? 'Focus Mode aktif • Notifikasi diredam'
+          : 'Focus Mode dinonaktifkan'
+      );
+      return { ...prev, focusMode: nextFocus };
+    });
+  }, [showToast]);
+
+  const triggerScreenshotQuick = useCallback(() => {
+    setScreenshotFlash(true);
+    showToast('Screenshot tersimpan ke Clipboard');
+    if (screenshotTimerRef.current) {
+      window.clearTimeout(screenshotTimerRef.current);
     }
-    if (url.startsWith('#')) {
-      document.getElementById(url.slice(1))?.scrollIntoView({
-        behavior: 'smooth',
-      });
-      return;
-    }
-    document.getElementById('download')?.scrollIntoView({ behavior: 'smooth' });
-  }, []);
-
-  const handleResetPosition = useCallback(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    showToast('Posisi notch dipusatkan di tepi atas');
+    screenshotTimerRef.current = window.setTimeout(() => {
+      setScreenshotFlash(false);
+    }, 950);
   }, [showToast]);
 
-  const handleQuitApp = useCallback(() => {
-    setIsSettingsOpen(false);
-    setIsPinned(false);
-    setIsHovered(false);
-    setIsTrayHidden(true);
-    showToast('Landlord diminimalkan ke tray simulasi');
-  }, [showToast]);
+  const triggerEasterEggNow = useCallback(
+    (forcedMode?: Exclude<EasterEggMode, 'none'>) => {
+      const mode = forcedMode ?? nextEggModeRef.current;
+      nextEggModeRef.current =
+        mode === 'shades' ? 'aurora-fire' : 'shades';
 
-  const handleRestoreFromTray = useCallback(() => {
-    setIsTrayHidden(false);
-    showToast('Landlord dipulihkan di tepi atas layar');
-  }, [showToast]);
+      setEasterEgg(mode);
+      setEasterEggClicks(0);
+      showToast(
+        mode === 'shades'
+          ? '😎 Easter Egg: Cool Shades Mode!'
+          : '🔥 Easter Egg: Semburan Api Aurora!'
+      );
 
-  const openSimulatorTab = useCallback(
-    (tab: SectionTabId) => {
-      setIsTrayHidden(false);
-      setIsFocusMode(false);
-      theme.setAutoHideOnBrowse(false);
-      setActiveTab(tab);
-      setIsPinned(true);
-      setIsHovered(true);
+      if (eggDurationTimerRef.current) {
+        window.clearTimeout(eggDurationTimerRef.current);
+      }
+      eggDurationTimerRef.current = window.setTimeout(() => {
+        setEasterEgg('none');
+      }, 4800);
     },
-    [theme]
+    [showToast]
   );
 
-  const toggleSettingsSimulator = useCallback(() => {
-    setIsTrayHidden(false);
-    setIsFocusMode(false);
-    theme.setAutoHideOnBrowse(false);
-    setIsSettingsOpen((prev) => {
-      const next = !prev;
-      if (next) {
-        setIsPinned(true);
-        setIsHovered(true);
+  const registerMascotClick = useCallback(() => {
+    if (clickWindowTimerRef.current) {
+      window.clearTimeout(clickWindowTimerRef.current);
+    }
+
+    setEasterEggClicks((prev) => {
+      const next = prev + 1;
+      if (next >= 4) {
+        window.setTimeout(() => triggerEasterEggNow(), 0);
+        return 0;
       }
+      clickWindowTimerRef.current = window.setTimeout(() => {
+        setEasterEggClicks(0);
+      }, 1800);
       return next;
     });
-  }, [theme]);
+  }, [triggerEasterEggNow]);
 
-  const toggleStealthSimulator = useCallback(() => {
-    setIsTrayHidden(false);
-    setIsPinned(false);
-    setIsSettingsOpen(false);
-    setIsHovered(false);
-    setIsFocusMode(false);
-    const nextVal = !theme.settings.autoHideOnBrowse;
-    theme.setAutoHideOnBrowse(nextVal);
-    windowContext.setShouldAutoHide(true);
-    showToast(
-      nextVal
-        ? 'Stealth Peek aktif (hover garis tipis di atas untuk membuka)'
-        : 'Stealth Peek dimatikan'
-    );
-  }, [theme, windowContext, showToast]);
-
-  const toggleFocusSimulator = useCallback(() => {
-    setIsTrayHidden(false);
-    setIsFocusMode((prev) => {
-      const next = !prev;
-      if (next) {
-        setIsPinned(false);
-        setIsSettingsOpen(false);
-        setIsHovered(false);
-        setWindowsNotifToast(null);
-        theme.setAutoHideOnBrowse(false);
-      }
-      return next;
-    });
-  }, [theme]);
+  const openSimulatorTab = useCallback((tab: SectionTabId) => {
+    setActiveTab(tab);
+    setIsPinned(true);
+    setIsHovered(true);
+  }, []);
 
   const triggerWindowsNotifPreview = useCallback(() => {
-    setIsTrayHidden(false);
+    if (quickToggles.focusMode) {
+      showToast('Notifikasi diredam karena Focus Mode aktif');
+      return;
+    }
     setIsPinned(false);
     setIsHovered(false);
-    setIsSettingsOpen(false);
-    setIsFocusMode(false);
-    theme.setWindowsNotificationsEnabled(true);
 
     const payload =
       DEMO_WINDOWS_NOTIFICATIONS[
@@ -318,8 +266,10 @@ export function NotchSimulatorProvider({
     windowsNotifTimerRef.current = window.setTimeout(() => {
       setWindowsNotifToast(null);
       windowsNotifTimerRef.current = null;
-    }, 3500);
-  }, [theme]);
+    }, 3400);
+  }, [quickToggles.focusMode, showToast]);
+
+  const appVersion = release.version.replace(/^v/i, '');
 
   return (
     <NotchSimulatorContext.Provider
@@ -329,46 +279,33 @@ export function NotchSimulatorProvider({
         simulateIdlePhase,
         theme,
         now,
-        agenda,
         prayerSchedule,
-        pomodoro,
         media,
-        sysVolume,
-        sysStats,
         telemetryState,
-        windowContext,
         lyrics,
+        release,
+        appVersion,
         activeTab,
         setActiveTab,
-        showLyrics,
-        setShowLyrics,
         isHovered,
         setIsHovered,
         isPinned,
         setIsPinned,
-        isFocusMode,
-        setIsFocusMode,
-        isSettingsOpen,
-        setIsSettingsOpen,
-        isTrayHidden,
-        setIsTrayHidden,
-        topPendingTodo,
+        quickToggles,
+        toggleWifiQuick,
+        toggleBluetoothQuick,
+        toggleFocusQuick,
+        screenshotFlash,
+        triggerScreenshotQuick,
+        easterEgg,
+        easterEggClicks,
+        registerMascotClick,
+        triggerEasterEggNow,
         windowsNotifToast,
         setWindowsNotifToast,
-        appVersion: LANDLORD_VERSION,
-        updateInfo,
-        isCheckingUpdate,
         statusToast,
         showToast,
-        handleCheckForUpdates,
-        handleOpenDownloadPage,
-        handleResetPosition,
-        handleQuitApp,
-        handleRestoreFromTray,
         openSimulatorTab,
-        toggleSettingsSimulator,
-        toggleStealthSimulator,
-        toggleFocusSimulator,
         triggerWindowsNotifPreview,
       }}
     >
